@@ -458,8 +458,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--years",
         type=str,
-        default="2021-2025",
-        help="Rentang tahun data keuangan (contoh: 2021-2025). Default: 2021-2025.",
+        default="2020-2024",
+        help="Rentang tahun data keuangan (contoh: 2020-2024). Default: 2020-2024.",
     )
     return parser.parse_args()
 

@@ -161,7 +161,52 @@ class TestSPKDataMiningSuite(unittest.TestCase):
         res_reset = client.post("/api/data/reset-universe")
         self.assertEqual(res_reset.status_code, 200)
         res_stocks = client.get("/api/stocks")
-        self.assertEqual(res_stocks.json()["count"], 30)
+        self.assertEqual(res_stocks.json()["count"], 100)
+
+    def test_three_tier_classification_and_new_endpoints(self):
+        from fastapi.testclient import TestClient
+        from backend.api.routes import app
+        
+        client = TestClient(app)
+
+        # 1. /api/data endpoint
+        res_data = client.get("/api/data")
+        self.assertEqual(res_data.status_code, 200)
+        data_json = res_data.json()
+        self.assertEqual(data_json["count"], 100)
+        self.assertEqual(len(data_json["data"]), 100)
+
+        # 2. /api/cluster endpoint with k=3
+        res_cluster = client.get("/api/cluster?k=3")
+        self.assertEqual(res_cluster.status_code, 200)
+        cluster_json = res_cluster.json()
+        self.assertEqual(cluster_json["n_clusters"], 3)
+        self.assertEqual(len(cluster_json["clustered_stocks"]), 100)
+        self.assertIn("tier_summary", cluster_json)
+        self.assertEqual(set(cluster_json["tier_summary"].keys()), {"1", "2", "3"})
+        
+        # Check tier fields on clustered stocks
+        for stock in cluster_json["clustered_stocks"]:
+            self.assertIn("tier", stock)
+            self.assertIn(stock["tier"], [1, 2, 3])
+            self.assertIn("tier_label", stock)
+            self.assertIn("recommendation", stock)
+
+        # 3. /api/spk/rank endpoint with 3-tier ranking
+        res_rank = client.get("/api/spk/rank")
+        self.assertEqual(res_rank.status_code, 200)
+        rank_json = res_rank.json()
+        self.assertEqual(len(rank_json["ranked_stocks"]), 100)
+        self.assertIn("tier_summary", rank_json)
+
+        for stock in rank_json["ranked_stocks"]:
+            self.assertIn("rank", stock)
+            self.assertIn("tier", stock)
+            self.assertIn("tier_rank", stock)
+            self.assertIn("topsis_score", stock)
+            self.assertGreaterEqual(stock["topsis_score"], 0.0)
+            self.assertLessEqual(stock["topsis_score"], 1.0)
+            self.assertIn("recommendation", stock)
 
 
 if __name__ == "__main__":

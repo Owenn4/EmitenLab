@@ -1,6 +1,11 @@
 """
 TOPSIS (Technique for Order of Preference by Similarity to Ideal Solution) Engine
 for Multi-Criteria Decision Making (SPK) on Indonesian Stock Portfolio Selection.
+Integrates Stage 2 SPK Ranking on clustered cohorts with 3-Tier Classification:
+- Tier 1 (Recommended Buy / Top Performers)
+- Tier 2 (Stagnant Hold / Defensive)
+- Tier 3 (Underperforming / Avoid)
+Assigns both overall universe rank and within-tier rank with preference scores V_i in [0, 1].
 """
 
 import logging
@@ -19,6 +24,30 @@ DEFAULT_CRITERIA = {
     "equity_growth": {"type": "benefit", "weight": 0.20, "label": "5-Yr Total Equity CAGR (%)"}
 }
 
+TIER_META = {
+    1: {
+        "tier": 1,
+        "name": "Tier 1",
+        "label": "Tier 1 (Recommended Buy / Top Performers)",
+        "recommendation": "Recommended Buy",
+        "description": "High-growth, strong profitability (high ROE/ROA), sustainable leverage."
+    },
+    2: {
+        "tier": 2,
+        "name": "Tier 2",
+        "label": "Tier 2 (Stagnant Hold / Defensive)",
+        "recommendation": "Stagnant Hold",
+        "description": "Mature, low-to-moderate growth, stable balance sheets (suitable for low-risk capital preservation)."
+    },
+    3: {
+        "tier": 3,
+        "name": "Tier 3",
+        "label": "Tier 3 (Underperforming / Avoid)",
+        "recommendation": "Underperforming / Avoid",
+        "description": "Negative YoY margins, excessive debt ratios, or deteriorating earnings."
+    }
+}
+
 def run_topsis(
     df: pd.DataFrame,
     custom_weights: Optional[Dict[str, float]] = None,
@@ -32,9 +61,15 @@ def run_topsis(
     4. Ideal Positive (A+) and Ideal Negative (A-) Solutions
     5. Separation Measures: D_i+ and D_i-
     6. Relative Closeness to Ideal Solution: C_i = D_i- / (D_i+ + D_i-)
-    7. Final Ranking & Decision Recommendations
+    7. Overall Universe Ranking (rank 1..N)
+    8. Three-Tier Cohort Classification & Within-Tier Ranking (tier_rank 1..N_tier)
     """
     clean_df = df.copy().reset_index(drop=True)
+    if "company" in clean_df.columns and "name" not in clean_df.columns:
+        clean_df["name"] = clean_df["company"]
+    elif "name" in clean_df.columns and "company" not in clean_df.columns:
+        clean_df["company"] = clean_df["name"]
+
     criteria_keys = list(DEFAULT_CRITERIA.keys())
 
     # Build weights and types
@@ -51,7 +86,6 @@ def run_topsis(
 
     # 1. Decision Matrix
     X = clean_df[criteria_keys].fillna(0).values.astype(float)
-    # Avoid zero-division in columns
     col_norms = np.sqrt(np.sum(X**2, axis=0))
     col_norms[col_norms == 0] = 1.0
 
@@ -78,7 +112,7 @@ def run_topsis(
     d_plus = np.sqrt(np.sum((V - a_plus)**2, axis=1))
     d_minus = np.sqrt(np.sum((V - a_minus)**2, axis=1))
 
-    # 6. Closeness Coefficient C_i
+    # 6. Closeness Coefficient C_i (Preference Score V_i)
     denoms = d_plus + d_minus
     c_scores = np.where(denoms == 0, 0.0, d_minus / denoms)
 
@@ -86,24 +120,55 @@ def run_topsis(
     clean_df["d_plus"] = [round(float(d), 4) for d in d_plus]
     clean_df["d_minus"] = [round(float(d), 4) for d in d_minus]
 
-    # 7. Final Ranking
+    # 7. Overall Ranking
     clean_df["rank"] = clean_df["topsis_score"].rank(ascending=False, method="min").astype(int)
+
+    # 8. Tier Assignment: If already clustered, preserve or refine with 3-tier rules
+    if "tier" not in clean_df.columns:
+        # If cluster column exists, sort by cluster performance
+        if "cluster" in clean_df.columns:
+            cluster_means = clean_df.groupby("cluster")["topsis_score"].mean().to_dict()
+            sorted_clusters = sorted(cluster_means.keys(), key=lambda c: cluster_means[c], reverse=True)
+            c_to_tier = {c: idx + 1 for idx, c in enumerate(sorted_clusters)}
+            clean_df["tier"] = clean_df["cluster"].map(lambda c: c_to_tier.get(c, 2))
+        else:
+            # Score-based tiering fallback
+            def assign_tier(row):
+                score = row["topsis_score"]
+                rev_g = row.get("rev_growth", 0.0)
+                net_g = row.get("net_growth", 0.0)
+                if rev_g < 0.0 or net_g < -5.0 or score < 0.35:
+                    return 3
+                elif score >= 0.55 or (rev_g >= 12.0 and net_g >= 12.0):
+                    return 1
+                else:
+                    return 2
+            clean_df["tier"] = clean_df.apply(assign_tier, axis=1)
+
+    # Map tier meta
+    clean_df["tier_label"] = clean_df["tier"].map(lambda t: TIER_META.get(t, TIER_META[2])["label"])
+    clean_df["tier_desc"] = clean_df["tier"].map(lambda t: TIER_META.get(t, TIER_META[2])["description"])
+    clean_df["tier_name"] = clean_df["tier"].map(lambda t: TIER_META.get(t, TIER_META[2])["name"])
+
+    # Within-tier ranking
+    clean_df["tier_rank"] = clean_df.groupby("tier")["topsis_score"].rank(ascending=False, method="min").astype(int)
+
+    # Decision recommendations
+    def get_recommendation(row):
+        tier = row["tier"]
+        score = row["topsis_score"]
+        if tier == 1:
+            return "Recommended Buy" if score < 0.70 else "Strong Buy / Top Pick"
+        elif tier == 2:
+            return "Stagnant Hold"
+        else:
+            return "Underperforming / Avoid"
+
+    clean_df["recommendation"] = clean_df.apply(get_recommendation, axis=1)
+
     ranked_df = clean_df.sort_values(by="rank", ascending=True).reset_index(drop=True)
 
-    # Decision classification
-    def categorize_recommendation(score: float) -> str:
-        if score >= 0.65:
-            return "Strong Buy / Top Pick"
-        elif score >= 0.50:
-            return "Buy / Accumulate"
-        elif score >= 0.35:
-            return "Hold / Neutral"
-        else:
-            return "Underperform / Avoid"
-
-    ranked_df["recommendation"] = ranked_df["topsis_score"].apply(categorize_recommendation)
-
-    # Step-by-step intermediate matrices for full mathematical audit
+    # Step matrices
     step_matrices = {
         "criteria": criteria_keys,
         "weights": {k: round(v, 4) for k, v in weights.items()},
@@ -113,7 +178,23 @@ def run_topsis(
         "column_norms": {k: round(float(col_norms[idx]), 4) for idx, k in enumerate(criteria_keys)}
     }
 
+    tier_summary = {}
+    for t_id in [1, 2, 3]:
+        t_sub = ranked_df[ranked_df["tier"] == t_id]
+        tier_summary[t_id] = {
+            "tier": t_id,
+            "label": TIER_META[t_id]["label"],
+            "description": TIER_META[t_id]["description"],
+            "recommendation": TIER_META[t_id]["recommendation"],
+            "count": len(t_sub),
+            "tickers": t_sub["ticker"].tolist(),
+            "top_stock": t_sub.iloc[0]["ticker"] if len(t_sub) else None,
+            "avg_score": round(float(t_sub["topsis_score"].mean()), 4) if len(t_sub) else 0.0
+        }
+
     return {
+        "total_stocks": len(ranked_df),
         "ranked_stocks": ranked_df.to_dict(orient="records"),
-        "step_matrices": step_matrices
+        "step_matrices": step_matrices,
+        "tier_summary": tier_summary
     }

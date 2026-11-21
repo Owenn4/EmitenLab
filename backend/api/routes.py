@@ -249,10 +249,11 @@ async def upload_financial_statements(file: UploadFile = File(...)):
         logger.exception("Failed to upload/parse statements")
         raise HTTPException(status_code=500, detail=str(e))
 
+@app.get("/api/data")
 @app.get("/api/stocks")
 async def get_stocks(refresh: bool = False):
     """
-    Returns latest stock data with fundamental metrics.
+    Returns latest stock data with fundamental metrics for all 100 IDX non-financial tickers.
     """
     try:
         df = fetch_live_stock_data()
@@ -269,7 +270,7 @@ async def get_stocks(refresh: bool = False):
 async def get_raw_stocks(ticker: Optional[str] = Query(default=None, description="Optional IDX ticker")):
     """
     Returns audited financial statement line items (Revenue, Net Income, Total Assets, Total Equity)
-    extracted from annual IDX reports.
+    extracted from annual IDX reports (2020-2024).
     """
     try:
         records = get_raw_financial_records(ticker=ticker)
@@ -282,10 +283,11 @@ async def get_raw_stocks(ticker: Optional[str] = Query(default=None, description
         logger.exception("Failed to fetch raw stock statements")
         raise HTTPException(status_code=500, detail=str(e))
 
+@app.post("/api/cluster")
 @app.post("/api/mining/cluster")
 async def cluster_stocks(req: ClusterRequest):
     """
-    Executes K-Means clustering & PCA 2D/3D projections.
+    Executes K-Means clustering (3-Tier classification) & PCA 2D/3D projections.
     """
     try:
         df = fetch_live_stock_data(tickers=req.tickers)
@@ -295,11 +297,12 @@ async def cluster_stocks(req: ClusterRequest):
         logger.exception("Clustering execution failed")
         raise HTTPException(status_code=500, detail=str(e))
 
+@app.get("/api/cluster")
 @app.get("/api/mining/clusters")
 @app.get("/api/mining/cluster")
-async def get_clusters_get(k: int = Query(default=4, ge=2, le=8)):
+async def get_clusters_get(k: int = Query(default=3, ge=2, le=8)):
     """
-    GET endpoint for K-Means clustering & PCA 2D/3D projections.
+    GET endpoint for K-Means clustering (3-Tier classification) & PCA 2D/3D projections.
     """
     try:
         df = fetch_live_stock_data()
@@ -321,15 +324,32 @@ async def get_elbow_evaluation():
         logger.exception("Elbow evaluation failed")
         raise HTTPException(status_code=500, detail=str(e))
 
+@app.post("/api/spk/rank")
 @app.post("/api/spk/topsis")
-async def evaluate_topsis(req: TopsisWeightRequest):
+async def evaluate_topsis(req: Optional[TopsisWeightRequest] = None):
     """
-    Executes multi-criteria TOPSIS evaluation and ranking.
+    Executes multi-criteria TOPSIS evaluation and 3-tier ranking.
     """
     try:
-        df = fetch_live_stock_data(tickers=req.tickers)
-        result = run_topsis(df, custom_weights=req.weights, criteria_types=req.criteria_types)
+        tickers = req.tickers if req else None
+        weights = req.weights if req else None
+        criteria_types = req.criteria_types if req else None
+        df = fetch_live_stock_data(tickers=tickers)
+        result = run_topsis(df, custom_weights=weights, criteria_types=criteria_types)
         return result
+    except Exception as e:
+        logger.exception("TOPSIS ranking failed")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/spk/rank")
+@app.get("/api/spk/topsis")
+async def get_topsis_rank_get():
+    """
+    GET endpoint for multi-criteria TOPSIS evaluation and 3-tier ranking.
+    """
+    try:
+        df = fetch_live_stock_data()
+        return run_topsis(df)
     except Exception as e:
         logger.exception("TOPSIS ranking failed")
         raise HTTPException(status_code=500, detail=str(e))

@@ -7,6 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<!-- TradingView Advanced Real-Time Charting Library -->
+<script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
 <style>
 :root{
   --bg:#EEF1F6;
@@ -309,7 +311,7 @@ footer{border-top:1px solid var(--line);padding:22px 0 44px;color:var(--mute);fo
       <span id="theme-icon">🌙</span> <span id="theme-text">Dark</span>
     </button>
   </div>
-  <h1>Thirty listed companies, grouped by behavior and ranked by trade-off.</h1>
+  <h1>100 Listed IDX Companies: 3-Tier Classification & Multi-Criteria Ranking</h1>
   <p>Dynamic Multi-Criteria Decision Support (TOPSIS) unified with Unsupervised Machine Learning (K-Means Clustering & PCA). Adjust the strategy weights below to recompute rankings live in the browser.</p>
 </header>
 
@@ -321,7 +323,7 @@ footer{border-top:1px solid var(--line);padding:22px 0 44px;color:var(--mute);fo
     <div class="row">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <h2>Ranking Decision Matrix</h2>
-        <span id="table-count-badge" class="tag" style="background:var(--b1);color:var(--c1);border:1px solid rgba(30,96,213,0.3);font-size:11px">30 Emiten Aktif</span>
+        <span id="table-count-badge" class="tag" style="background:var(--b1);color:var(--c1);border:1px solid rgba(30,96,213,0.3);font-size:11px">100 Emiten Aktif</span>
       </div>
       <div class="filter-box">
         <select id="sector-filter" aria-label="Sector Filter">
@@ -338,7 +340,7 @@ footer{border-top:1px solid var(--line);padding:22px 0 44px;color:var(--mute);fo
             <th>#</th>
             <th>Ticker</th>
             <th>Company</th>
-            <th>Cluster</th>
+            <th>Tier</th>
             <th>Score</th>
             <th>Rev</th>
             <th>NI</th>
@@ -354,12 +356,13 @@ footer{border-top:1px solid var(--line);padding:22px 0 44px;color:var(--mute);fo
     <div class="detail" id="detail" hidden></div>
   </section>
 
-  <!-- Right Column: PCA Scatter, Weights Sliders, Diagnostics & Ingestion -->
+  <!-- Right Column: PCA Scatter, Weights Sliders, Diagnostics, TradingView Chart -->
   <section class="card fade">
     <div class="tabs" role="tablist">
       <button class="on" data-t="0">PCA scatter <kbd>1</kbd></button>
       <button data-t="1">Weights <kbd>2</kbd></button>
       <button data-t="2">Diagnostics <kbd>3</kbd></button>
+      <button data-t="3">Chart <kbd>4</kbd></button>
     </div>
 
     <!-- Tab 0: PCA 2D Projection -->
@@ -412,12 +415,30 @@ footer{border-top:1px solid var(--line);padding:22px 0 44px;color:var(--mute);fo
       <svg id="sil" viewBox="0 0 520 150" width="100%"></svg>
       <p id="bk" style="color:var(--mute);margin-top:10px;font-size:12px"></p>
     </div>
+
+    <!-- Tab 3: TradingView Advanced Real-Time Chart -->
+    <div class="pane" id="p3">
+      <div class="row" style="margin-bottom:12px;flex-wrap:wrap;gap:8px">
+        <div style="display:flex;align-items:center;gap:10px">
+          <h2 style="font-size:16px;margin:0">Live Technical Chart: <span id="tv-ticker-title" style="color:var(--c1);font-family:var(--font-mono)">IDX:ICBP</span></h2>
+          <span id="tv-tier-badge" class="tag" style="background:var(--b2);color:var(--c2);font-weight:700">Tier 1: Recommended Buy</span>
+        </div>
+        <span style="font-size:11px;font-family:var(--font-mono);color:var(--mute)">Stockbit-Style TradingView Terminal</span>
+      </div>
+      <div id="tv-chart-wrapper" style="width:100%;height:450px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--key)">
+        <div id="tradingview_widget" style="width:100%;height:100%"></div>
+      </div>
+      <div class="sub-row" style="margin-top:10px">
+        <span style="font-size:12px;color:var(--mute)">Click any stock in the table to load its live candlestick, volume, and technical indicators.</span>
+        <span style="font-size:11px;font-family:var(--font-mono);color:var(--mute)">Timezone: Asia/Jakarta (WIB)</span>
+      </div>
+    </div>
   </section>
 </main>
 
 <footer>
   <span><kbd>/</kbd> search</span>
-  <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> switch tabs</span>
+  <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> switch tabs</span>
   <span><kbd>m</kbd> audit matrix</span>
   <span><kbd>d</kbd> toggle theme</span>
   <span><kbd>e</kbd> export json</span>
@@ -459,6 +480,7 @@ function setTheme(theme){
   // Re-draw charts with theme colors
   scatter();
   diag();
+  if(currentTvTicker) updateTradingViewChart(currentTvTicker);
 }
 
 $('#theme-toggle').onclick=()=>{
@@ -485,8 +507,8 @@ let S=[], res=[], sel=null, ev={}, CL={}, currentK=3;
 
 const getVal=(o,keys)=>{
   for(const k of keys){
-    for(const src of [o,o.growth,o.cagr,o.metrics]){
-      if(src&&src[k]!=null&&!isNaN(+src[k])) return +src[k];
+    for(const src of [o, o&&o.growth, o&&o.cagr, o&&o.metrics]){
+      try{ if(src!=null&&src[k]!=null&&src[k]!==''&&!isNaN(+src[k])) return +src[k]; }catch(_){}
     }
   }
   return NaN;
@@ -512,12 +534,31 @@ function topsis(rows,w){
     const dp=Math.hypot(...V[i].map((x,j)=>x-Ap[j]));
     const dm=Math.hypot(...V[i].map((x,j)=>x-Am[j]));
     const score=dm/((dp+dm)||1);
-    let recommendation="Hold / Neutral";
-    if(score>=0.65) recommendation="Strong Buy / Top Pick";
-    else if(score>=0.50) recommendation="Buy / Accumulate";
-    else if(score<0.30) recommendation="Reduce / Avoid";
-    return {...r,R:R[i],V:V[i],dp,dm,score,recommendation};
+
+    // Tier classification: prefer pre-assigned tier from K-Means clustering
+    let tier = r.tier || r.raw?.tier;
+    if(!tier){
+      if(score >= 0.52 || (r.v[0] >= 12 && r.v[1] >= 12)) tier = 1;
+      else if(r.v[0] < 0 || r.v[1] < -5 || score < 0.35) tier = 3;
+      else tier = 2;
+    }
+    
+    const tierMeta = {
+      1: {label: 'Tier 1 (Recommended Buy / Top Performers)', rec: score >= 0.65 ? 'Strong Buy / Top Pick' : 'Recommended Buy'},
+      2: {label: 'Tier 2 (Stagnant Hold / Defensive)', rec: 'Stagnant Hold'},
+      3: {label: 'Tier 3 (Underperforming / Avoid)', rec: 'Underperforming / Avoid'}
+    }[tier] || {label: 'Tier 2 (Defensive)', rec: 'Stagnant Hold'};
+
+    return {...r, R:R[i], V:V[i], dp, dm, score, tier, tier_label: tierMeta.label, recommendation: tierMeta.rec};
   }).sort((a,b)=>b.score-a.score).map((r,i)=>({...r,rank:i+1}));
+
+  // Assign within-tier rank
+  const tierCounters = {1:0, 2:0, 3:0};
+  out.forEach(r=>{
+    tierCounters[r.tier] = (tierCounters[r.tier] || 0) + 1;
+    r.tier_rank = tierCounters[r.tier];
+  });
+
   return {out,Ap,Am,wn};
 }
 
@@ -549,14 +590,22 @@ function draw(){
 
   $('#tb').innerHTML=rows.map(r=>{
     const clIdx=(+r.cl||0)%6;
-    const clLabel=CL.names?.[r.cl]||('Cluster '+r.cl);
+    const tierNum = r.tier || r.raw?.tier || 1;
+    const tierRank = r.tier_rank || r.raw?.tier_rank || 1;
+    const tierLabel = r.tier_label || r.raw?.tier_label || ('Tier ' + tierNum);
+    const tierBg = tierNum === 1 ? 'var(--b2)' : (tierNum === 2 ? 'var(--b3)' : 'var(--b0)');
+    const tierColor = tierNum === 1 ? 'var(--c2)' : (tierNum === 2 ? 'var(--c3)' : 'var(--c0)');
     const isSel=r.ticker===sel;
     const barW=Math.min(100,Math.max(4,(r.score/mx*100))).toFixed(0);
     return `<tr class="r ${isSel?'sel':''}" data-t="${esc(r.ticker)}">
-      <td>${r.rank}</td>
+      <td><b>${r.rank}</b></td>
       <td style="color:var(--ink);font-weight:700">${esc(r.ticker)}</td>
       <td class="name" title="${esc(r.name)}">${esc(r.name)}</td>
-      <td><span class="tag" style="background:var(--b${clIdx});color:var(--c${clIdx})">${esc(clLabel.split(' ')[0])}</span></td>
+      <td>
+        <span class="tag" style="background:${tierBg};color:${tierColor};font-weight:700" title="${esc(tierLabel)}">
+          T${tierNum} <small style="opacity:0.85">#${tierRank}</small>
+        </span>
+      </td>
       <td><span class="bar-track"><span class="bar-fill" style="width:${barW}%"></span></span>${r.score.toFixed(3)}</td>
       ${r.v.map(x=>`<td class="${x<0?'neg':''}">${fmt(x)}</td>`).join('')}
       <td style="text-align:center">
@@ -577,25 +626,31 @@ function detail(){
 
   const avg=CRIT.map((_,j)=>S.reduce((a,s)=>a+s.v[j],0)/(S.length||1));
   const clIdx=(+r.cl||0)%6;
-  const clFull=CL.names?.[r.cl]||('Cluster '+r.cl);
+  const tierNum = r.tier || r.raw?.tier || 1;
+  const tierRank = r.tier_rank || r.raw?.tier_rank || 1;
+  const tierLabel = r.tier_label || r.raw?.tier_label || ('Tier ' + tierNum);
+  const tierBg = tierNum === 1 ? 'var(--b2)' : (tierNum === 2 ? 'var(--b3)' : 'var(--b0)');
+  const tierColor = tierNum === 1 ? 'var(--c2)' : (tierNum === 2 ? 'var(--c3)' : 'var(--c0)');
+  const tierTotal = res.filter(x => (x.tier || x.raw?.tier) === tierNum).length || 1;
 
   d.innerHTML=`
     <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px">
       <div>
-        <b style="color:var(--ink);font-size:16px">${esc(r.ticker)}</b> 
+        <b style="color:var(--ink);font-size:17px">${esc(r.ticker)}</b> 
         <span style="color:var(--ink2);font-weight:600">${esc(r.name)}</span>
-        <span style="color:var(--mute);margin-left:6px;font-size:12px">/ ${esc(r.sector||'Non-Financial')} / Rank ${r.rank} of ${res.length}</span>
+        <span style="color:var(--mute);margin-left:6px;font-size:12px">/ ${esc(r.sector||'Non-Financial')} / Rank #${r.rank} of ${res.length}</span>
       </div>
-      <div>
-        <span class="tag" style="background:var(--b${clIdx});color:var(--c${clIdx})">${esc(clFull)}</span>
-        <span class="tag" style="background:var(--key);color:var(--ink);margin-left:4px">${esc(r.recommendation)}</span>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <span class="tag" style="background:${tierBg};color:${tierColor};font-weight:700">${esc(tierLabel)} &bull; Rank #${tierRank} of ${tierTotal}</span>
+        <span class="tag" style="background:var(--key);color:var(--ink);font-weight:600">${esc(r.recommendation)}</span>
       </div>
     </div>
     
     <div style="margin-top:6px;font-size:11.5px;color:var(--mute)">
-      Euclidean Separation: D+ (Ideal Best) = <span style="font-family:var(--font-mono);color:var(--ink);font-weight:600">${r.dp.toFixed(4)}</span> | D- (Ideal Worst) = <span style="font-family:var(--font-mono);color:var(--ink);font-weight:600">${r.dm.toFixed(4)}</span>
+      Euclidean Separation: D+ (Ideal Best) = <span style="font-family:var(--font-mono);color:var(--ink);font-weight:600">${r.dp.toFixed(4)}</span> | D- (Ideal Worst) = <span style="font-family:var(--font-mono);color:var(--ink);font-weight:600">${r.dm.toFixed(4)}</span> | TOPSIS Score $V_i$ = <span style="font-family:var(--font-mono);color:var(--c1);font-weight:700">${r.score.toFixed(4)}</span>
     </div>
 
+    <!-- 4-Year CAGR Growth Metrics -->
     <div class="g">
       ${CRIT.map((c,j)=>`
         <div>
@@ -606,18 +661,25 @@ function detail(){
       `).join('')}
     </div>
 
+    <!-- Fundamental Ratios (ROA, ROE, DER) -->
     <div class="g" style="margin-top:8px">
-      <div><span>5-Yr Avg Revenue</span><b style="font-size:13px">${fmtRp(r.raw?.avg_revenue_b)}</b></div>
+      <div><span>Return on Assets (ROA)</span><b style="font-size:13px">${r.raw?.roa != null ? r.raw.roa + '%' : '--'}</b></div>
+      <div><span>Return on Equity (ROE)</span><b style="font-size:13px">${r.raw?.roe != null ? r.raw.roe + '%' : '--'}</b></div>
+      <div><span>Debt to Equity (DER)</span><b style="font-size:13px">${r.raw?.der != null ? r.raw.der + 'x' : '--'}</b></div>
       <div><span>5-Yr Avg Net Income</span><b style="font-size:13px">${fmtRp(r.raw?.avg_net_income_b)}</b></div>
-      <div><span>5-Yr Avg Total Assets</span><b style="font-size:13px">${fmtRp(r.raw?.avg_assets_b)}</b></div>
-      <div><span>5-Yr Avg Total Equity</span><b style="font-size:13px">${fmtRp(r.raw?.avg_equity_b)}</b></div>
     </div>
-    <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+
+    <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn sm" style="background:var(--c1);color:#fff;border:none;font-weight:600" onclick="openTradingViewChart('${esc(r.ticker)}')">
+          📈 Buka TradingView Chart (IDX:${esc(r.ticker)})
+        </button>
+        <button class="btn ghost sm" onclick="showRawStatements('${esc(r.ticker)}')">
+          Audited Annual History (2020–2024) &rarr;
+        </button>
+      </div>
       <button class="btn ghost sm" style="color:var(--danger);border-color:rgba(220,38,38,0.35)" onclick="deleteStock('${esc(r.ticker)}')">
         &times; Hapus ${esc(r.ticker)} dari Universe
-      </button>
-      <button class="btn ghost sm" onclick="showRawStatements('${esc(r.ticker)}')">
-        Audited Annual History (2021–2025) &rarr;
       </button>
     </div>
   `;
@@ -846,9 +908,85 @@ async function showRawStatements(ticker){
   }
 }
 
+let tvWidget = null;
+let currentTvTicker = null;
+
+function updateTradingViewChart(ticker){
+  if(!ticker) return;
+  ticker = ticker.toUpperCase();
+  currentTvTicker = ticker;
+
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const sym = 'IDX:' + ticker;
+
+  // Update chart header title
+  const titleEl = $('#tv-ticker-title');
+  if(titleEl) titleEl.textContent = sym;
+
+  // Update tier badge in chart header
+  const stockObj = res.find(x => x.ticker === ticker) || S.find(x => x.ticker === ticker);
+  const tierBadge = $('#tv-tier-badge');
+  if(tierBadge && stockObj){
+    const tierNum = stockObj.tier || stockObj.raw?.tier || 1;
+    const tierRank = stockObj.tier_rank || stockObj.raw?.tier_rank || 1;
+    const tierLabel = stockObj.tier_label || stockObj.raw?.tier_label || ('Tier ' + tierNum);
+    const tierBg = tierNum === 1 ? 'var(--b2)' : (tierNum === 2 ? 'var(--b3)' : 'var(--b0)');
+    const tierColor = tierNum === 1 ? 'var(--c2)' : (tierNum === 2 ? 'var(--c3)' : 'var(--c0)');
+    tierBadge.style.background = tierBg;
+    tierBadge.style.color = tierColor;
+    tierBadge.textContent = `${tierLabel} • Rank #${tierRank}`;
+  }
+
+  const container = document.getElementById('tradingview_widget');
+  if(!container) return;
+  container.innerHTML = '';
+
+  if(typeof TradingView !== 'undefined' && TradingView.widget){
+    try {
+      tvWidget = new TradingView.widget({
+        autosize: true,
+        symbol: sym,
+        interval: "D",
+        timezone: "Asia/Jakarta",
+        theme: isDark ? "dark" : "light",
+        style: "1",
+        locale: "en",
+        toolbar_bg: isDark ? "#1A202C" : "#f1f3f6",
+        enable_publishing: false,
+        allow_symbol_change: true,
+        container_id: "tradingview_widget",
+        hide_side_toolbar: false,
+        studies: [
+          "MASimple@tv-basicstudies",
+          "RSI@tv-basicstudies",
+          "Volume@tv-basicstudies"
+        ]
+      });
+    } catch(e) {
+      console.warn('TradingView widget initialization error:', e);
+      container.innerHTML = `<iframe src="https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent(sym)}&interval=D&symboledit=1&saveimage=1&toolbarbg=${isDark?'%231A202C':'%23f1f3f6'}&studies=Volume%40tv-basicstudies&theme=${isDark?'dark':'light'}&style=1&timezone=Asia%2FJakarta" style="width:100%;height:100%;border:0"></iframe>`;
+    }
+  } else {
+    container.innerHTML = `<iframe src="https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent(sym)}&interval=D&symboledit=1&saveimage=1&toolbarbg=${isDark?'%231A202C':'%23f1f3f6'}&studies=Volume%40tv-basicstudies&theme=${isDark?'dark':'light'}&style=1&timezone=Asia%2FJakarta" style="width:100%;height:100%;border:0"></iframe>`;
+  }
+}
+
+function openTradingViewChart(ticker){
+  sel = ticker;
+  draw();
+  tab(3);
+  updateTradingViewChart(ticker);
+}
+
 function tab(n){
   $$('.tabs button').forEach((b,i)=>b.classList.toggle('on',i==n));
   $$('.pane').forEach((p,i)=>p.classList.toggle('on',i==n));
+  if(n == 3 || n === '3'){
+    const targetTicker = sel || (res[0]?.ticker) || 'ICBP';
+    if(!currentTvTicker || currentTvTicker !== targetTicker){
+      updateTradingViewChart(targetTicker);
+    }
+  }
 }
 
 function exp(){
@@ -937,6 +1075,7 @@ document.addEventListener('click',e=>{
   if(t&&(t.matches('tr')||t.matches('g'))){
     sel=sel===t.dataset.t?null:t.dataset.t;
     draw();
+    if(sel) updateTradingViewChart(sel);
   }
   if(p){
     W=[...PRESETS[p.dataset.p]];
@@ -948,12 +1087,12 @@ document.addEventListener('click',e=>{
   }
 });
 
-$('#q').oninput=draw;
-$('#sector-filter').onchange=draw;
-$('#aud').onclick=audit;
-$('#exp').onclick=exp;
-$('#exp-csv').onclick=expCSV;
-$('#dlg-close').onclick=()=>$('#dlg').close();
+const _q=$('#q'); if(_q) _q.oninput=draw;
+const _sf=$('#sector-filter'); if(_sf) _sf.onchange=draw;
+const _aud=$('#aud'); if(_aud) _aud.onclick=audit;
+const _exp=$('#exp'); if(_exp) _exp.onclick=exp;
+const _expcsv=$('#exp-csv'); if(_expcsv) _expcsv.onclick=expCSV;
+const _dlgclose=$('#dlg-close'); if(_dlgclose) _dlgclose.onclick=()=>$('#dlg').close();
 
 // Chips quick-fill
 $$('[data-chip]').forEach(btn=>{
@@ -963,7 +1102,7 @@ $$('[data-chip]').forEach(btn=>{
 });
 
 // Custom Scraper with Financial Sector Rejection
-$('#btn-scrape-custom').onclick=async()=>{
+const _btnScrape=$('#btn-scrape-custom'); if(_btnScrape) _btnScrape.onclick=async()=>{
   const q=$('#custom-tickers-input').value.trim();
   if(!q){alert('Please enter at least one IDX ticker (e.g. BUMI, ELTY, TRUE)');return}
   
@@ -1023,9 +1162,9 @@ $('#btn-scrape-custom').onclick=async()=>{
   }
 };
 
-// Reset Universe back to default 30
-$('#btn-reset-universe').onclick=async()=>{
-  if(!confirm('Reset stock universe back to default 30 non-financial companies?')) return;
+// Reset Universe back to default 100
+const _btnReset=$('#btn-reset-universe'); if(_btnReset) _btnReset.onclick=async()=>{
+  if(!confirm('Reset stock universe back to default 100 non-financial companies?')) return;
   const st=$('#scrape-status'), fb=$('#scrape-feedback');
   st.textContent='Resetting universe...';
   try{
@@ -1106,7 +1245,7 @@ async function reloadDataset(){
   recalc();
 }
 
-$('#btn-upload').onclick=async()=>{
+const _btnUpload=$('#btn-upload'); if(_btnUpload) _btnUpload.onclick=async()=>{
   const fileInput=$('#file-upload'), st=$('#upload-status');
   if(!fileInput.files.length){alert('Please select an .xlsx or .zip file first.');return}
   st.textContent='Uploading and parsing...';
@@ -1132,7 +1271,7 @@ document.addEventListener('keydown',e=>{
   }
   if(typing) return;
   if(e.key==='/'||e.key==='s'){e.preventDefault();$('#q').focus()}
-  else if('123'.includes(e.key)&&e.key) tab(+e.key-1);
+  else if('1234'.includes(e.key)&&e.key) tab(+e.key-1);
   else if(e.key==='m') audit();
   else if(e.key==='d') {
     const cur=document.documentElement.getAttribute('data-theme')||'light';
@@ -1146,13 +1285,14 @@ document.addEventListener('keydown',e=>{
   initTheme();
   const err=m=>{const b=$('#err');b.style.display='block';b.textContent=m};
   try{
-    const stockResp=await fetchJ('/api/stocks');
-    const sd=list(stockResp);
-    
+    const stockResp=await fetchJ('/api/spk/topsis',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({})});
+    const sd=stockResp.ranked_stocks||[];
+
     // Populate sectors dropdown
-    if(stockResp.sectors){
+    const sectors=[...new Set(sd.map(o=>o.sector).filter(Boolean))];
+    if(sectors.length){
       const secSelect=$('#sector-filter');
-      stockResp.sectors.sort().forEach(sec=>{
+      sectors.sort().forEach(sec=>{
         const opt=document.createElement('option');
         opt.value=sec; opt.textContent=sec;
         secSelect.appendChild(opt);
@@ -1160,15 +1300,15 @@ document.addEventListener('keydown',e=>{
     }
 
     let rows=sd.map(o=>({
-      ticker:tk(o),
-      name:o.name||o.company||o.company_name||tk(o),
+      ticker:o.ticker||'?',
+      name:o.name||o.ticker||'?',
       sector:o.sector||'',
-      v:CRIT.map(c=>getVal(o,c.keys)),
+      v:[o.rev_growth||0, o.net_growth||0, o.asset_growth||0, o.equity_growth||0],
       cl:0,
       raw:o
-    })).filter(r=>r.v.every(x=>!isNaN(x)));
+    })).filter(r=>r.ticker&&r.ticker!=='?');
 
-    if(!rows.length) throw new Error('No growth metrics parsed from /api/stocks.');
+    if(!rows.length) throw new Error('No stocks returned from /api/spk/topsis.');
     
     // Convert decimal to percent if needed
     if(Math.max(...rows.flatMap(r=>r.v.map(Math.abs)))<5){
@@ -1196,6 +1336,10 @@ document.addEventListener('keydown',e=>{
 
     sliders();
     recalc();
+
+    // Initialize TradingView chart with top ranked stock
+    const initialTicker = (res[0]?.ticker) || 'ICBP';
+    updateTradingViewChart(initialTicker);
 
   }catch(e){
     err('Could not load data from backend API. Please start the server with: uvicorn backend.main:app --reload. ('+e.message+')');

@@ -652,8 +652,13 @@ async def async_main(args: argparse.Namespace) -> int:
     elif args.stocks_file:
         tickers = read_stocks_file(args.stocks_file)
     else:
-        tickers, interactive_years = interactive_inputs()
-        args.years = args.years or ",".join(map(str, interactive_years))
+        if sys.stdin.isatty():
+            tickers, interactive_years = interactive_inputs()
+            args.years = args.years or ",".join(map(str, interactive_years))
+        else:
+            from backend.data.idx_scraper import DEFAULT_100_NON_FINANCIAL_STOCKS
+            tickers = DEFAULT_100_NON_FINANCIAL_STOCKS
+            args.years = args.years or "2020-2024"
 
     if not args.years:
         raise ValueError("--years belum diisi.")

@@ -34,6 +34,7 @@ ENV/
 *.swo
 
 # Project internal cache/checkpoints
+*.log
 .luna/
 data/migration_checkpoints/
 data/raw_reports/

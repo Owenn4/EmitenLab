@@ -1,31 +1,101 @@
 ticker,scope_period,expected_growth_periods,quality_status,has_negative_base,has_zero_base,details
-ACES,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-ADRO,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-AKRA,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-AMRT,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-ANTM,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-ASII,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-BRPT,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-CPIN,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-ERAA,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-EXCL,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-HMSP,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-ICBP,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-INDF,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-INTP,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-ISAT,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-ITMG,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-JPFA,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-JSMR,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-KLBF,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-MEDC,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-MIKA,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-PGAS,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-PTBA,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-SIDO,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-SMGR,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-SMSM,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-TLKM,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-TPIA,2021-2025,4,SPECIAL_CASE_DETECTED,True,False,Tahun 2023: Net Income 2022=-0.1495 -> 2023=-0.0336; Tahun 2024: Net Income 2023=-0.0336 -> 2024=-0.0692; Tahun 2025: Net Income 2024=-0.0692 -> 2025=1.0901
-UNTR,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
-UNVR,2021-2025,4,READY_FOR_CLUSTERING,False,False,Data lengkap dan normal
+ICBP,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+INDF,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+MYOR,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+UNVR,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+CPIN,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+JPFA,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+HMSP,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+GGRM,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+CMRY,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+STTP,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+ULTJ,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+ROTI,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+CLEO,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+AALI,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+LSIP,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+ADRO,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+PTBA,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+PGAS,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+MEDC,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+AKRA,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+INDY,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+ITMG,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+BUMI,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+DOID,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+HRUM,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+ABMM,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+TOBA,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+RAJA,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+ELSA,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+ENRG,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+ANTM,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+INCO,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+MDKA,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+TPIA,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+BRPT,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+SMGR,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+INTP,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+INKP,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+TKIM,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+ESSA,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+AVIA,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+ARNA,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+SMBR,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+TINS,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+MARK,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+ASII,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+UNTR,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+HEXA,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+AUTO,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+SMSM,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+IMPC,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+KBLI,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+GJTL,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+WIKA,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+PTPP,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+KLBF,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+MIKA,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+SILO,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+HEAL,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+SIDO,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+TSPC,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+PRDA,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+SAME,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+PEHA,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+IRRA,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+TLKM,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+EXCL,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+ISAT,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+TOWR,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+TBIG,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+JSMR,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+BIRD,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+POWR,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+KEEN,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+PGEO,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+CENT,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+BALI,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+BUKK,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+CMNP,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+WEHA,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+ACES,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+MAPI,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+ERAA,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+AMRT,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+MIDI,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+RALS,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+LPPF,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+MAPA,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+CSAP,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+MNCN,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+GOTO,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+BUKA,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+EMTK,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+WIRG,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+BELI,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+DCII,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+MTDL,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+DMMX,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+MCAS,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi
+DIVA,2020-2024,4,READY_FOR_CLUSTERING,False,False,Data lengkap 5 periode (2020-2024) terverifikasi

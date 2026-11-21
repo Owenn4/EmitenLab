@@ -7,6 +7,8 @@ extreme leverage ratios) distorts K-Means clustering centroids and skews TOPSIS 
 """
 
 from typing import Tuple, Dict, Any, List, Optional
+import os
+import json
 import re
 
 # Comprehensive catalog of Financial Sector IDX Tickers (Banks, Multifinance, Insurance, Securities)
@@ -179,6 +181,32 @@ KNOWN_NON_FINANCIAL_CATALOG: Dict[str, Dict[str, Any]] = {
     "ERAA": {"name": "Erajaya Swasembada", "sector": "Consumer Cyclical", "rev_growth": 16.2, "net_growth": 10.5, "asset_growth": 13.5, "equity_growth": 14.8, "avg_revenue_b": 57400.0, "avg_net_income_b": 980.0, "avg_assets_b": 21500.0, "avg_equity_b": 8900.0},
     "AMRT": {"name": "Sumber Alfaria Trijaya (Alfamart)", "sector": "Consumer Cyclical", "rev_growth": 12.8, "net_growth": 18.6, "asset_growth": 11.4, "equity_growth": 20.2, "avg_revenue_b": 104500.0, "avg_net_income_b": 3250.0, "avg_assets_b": 34800.0, "avg_equity_b": 14200.0}
 }
+
+def _load_extended_non_financial_catalog():
+    metrics_path = os.path.join(os.path.dirname(__file__), '..', '..', 'data', 'parsed_idx_metrics.json')
+    if os.path.exists(metrics_path):
+        try:
+            with open(metrics_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+                for item in data:
+                    t = item.get("ticker", "").upper()
+                    if t and t not in IDX_FINANCIAL_STOCKS:
+                        KNOWN_NON_FINANCIAL_CATALOG[t] = {
+                            "name": item.get("company") or item.get("name", t),
+                            "sector": item.get("sector", "Non-Financial"),
+                            "rev_growth": item.get("rev_growth", 10.0),
+                            "net_growth": item.get("net_growth", 10.0),
+                            "asset_growth": item.get("asset_growth", 8.0),
+                            "equity_growth": item.get("equity_growth", 10.0),
+                            "avg_revenue_b": item.get("avg_revenue_b", 20000.0),
+                            "avg_net_income_b": item.get("avg_net_income_b", 2500.0),
+                            "avg_assets_b": item.get("avg_assets_b", 35000.0),
+                            "avg_equity_b": item.get("avg_equity_b", 18000.0),
+                        }
+        except Exception:
+            pass
+
+_load_extended_non_financial_catalog()
 
 FINANCIAL_REJECTION_REASON_TEMPLATE = (
     "Sektor Keuangan ({subsector}) [Klasifikasi Resmi IDX-IC: IDXFINANCE] dilewati (skipped): Lembaga keuangan dan perbankan "

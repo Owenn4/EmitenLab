@@ -71,17 +71,44 @@ def get_raw_financial_records(ticker: Optional[str] = None) -> List[Dict[str, An
         logger.error(f"Failed to read raw financial records: {e}")
         return []
 
-def get_30_non_financial_data() -> List[Dict[str, Any]]:
+def get_100_non_financial_data() -> List[Dict[str, Any]]:
     """
-    Returns the audited 2020-2024 non-financial stock dataset as list of dicts.
+    Returns the audited 2020-2024 non-financial stock dataset (100 tickers) as list of dicts.
     """
     if os.path.exists(PARSED_CACHE_FILE):
         try:
             with open(PARSED_CACHE_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
+                data = json.load(f)
+                for item in data:
+                    if "company" in item and "name" not in item:
+                        item["name"] = item["company"]
+                    elif "name" in item and "company" not in item:
+                        item["company"] = item["name"]
+                return data
         except Exception as e:
             logger.warning(f"Failed to read parsed cache: {e}")
+            
+    # Also check kmeans_dataset_yoy.csv
+    yoy_csv = os.path.join(os.path.dirname(__file__), '..', '..', 'data', 'kmeans_dataset_yoy.csv')
+    if os.path.exists(yoy_csv):
+        try:
+            import pandas as pd
+            df = pd.read_csv(yoy_csv)
+            if "company" in df.columns and "name" not in df.columns:
+                df["name"] = df["company"]
+            elif "name" in df.columns and "company" not in df.columns:
+                df["company"] = df["name"]
+            return df.to_dict(orient="records")
+        except Exception:
+            pass
+
     return DEFAULT_30_NON_FINANCIAL_METRICS
+
+def get_30_non_financial_data() -> List[Dict[str, Any]]:
+    """
+    Returns the non-financial stock dataset as list of dicts (backward-compatible alias).
+    """
+    return get_100_non_financial_data()
 
 def parse_idx_excel_file(file_path: str) -> Dict[str, Any]:
     """

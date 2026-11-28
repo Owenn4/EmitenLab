@@ -32,8 +32,8 @@ IDX_API_URL = "https://www.idx.co.id/primary/ListedCompany/GetFinancialReport"
 
 IDX_ORIGIN = "https://www.idx.co.id"
 
-# Project root = folder tempat downloader.py berada.
-PROJECT_ROOT = Path(__file__).resolve().parent
+# Project root = root repository (2 level di atas backend/data/download.py).
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"
 TEMP_DIR = DATA_DIR / "temp_downloads"
@@ -626,7 +626,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--headless",
         action="store_true",
-        help="Jalankan Edge tanpa menampilkan jendela browser.",
+        help="Jalankan browser tanpa menampilkan jendela.",
+    )
+    parser.add_argument(
+        "--output-dir",
+        help="Direktori output kustom (opsional, default: data/raw).",
     )
     return parser
 
@@ -671,8 +675,17 @@ async def async_main(args: argparse.Namespace) -> int:
     if args.delay < 0:
         raise ValueError("--delay tidak boleh negatif.")
 
+    global RAW_DIR, TEMP_DIR, LOG_FILE
+    if args.output_dir:
+        RAW_DIR = Path(args.output_dir).expanduser().resolve()
+        TEMP_DIR = RAW_DIR / "_temp_downloads"
+        LOG_FILE = RAW_DIR / "download_log.csv"
+
     ensure_dir(RAW_DIR)
     ensure_dir(TEMP_DIR)
+
+    use_msedge = sys.platform == "win32" or shutil.which("microsoft-edge") is not None
+    browser_label = "Microsoft Edge + Playwright" if use_msedge else "Chromium + Playwright"
 
     print("\nKonfigurasi:")
     print(f"  Saham     : {', '.join(tickers)}")
@@ -681,7 +694,7 @@ async def async_main(args: argparse.Namespace) -> int:
     print("  Tipe      : Financial Statement (rdf)")
     print(f"  Workers   : {args.workers} saham sekaligus")
     print(f"  Output    : {RAW_DIR}")
-    print("  Browser   : Microsoft Edge + Playwright")
+    print(f"  Browser   : {browser_label}")
     print()
 
     jobs = [Job(ticker=ticker, years=tuple(years)) for ticker in tickers]
@@ -690,19 +703,29 @@ async def async_main(args: argparse.Namespace) -> int:
     results: list[ResultRow] = []
 
     async with async_playwright() as playwright:
-        # Use installed Microsoft Edge on Windows.
-        try:
-            browser = await playwright.chromium.launch(
-                channel="msedge",
-                headless=args.headless,
-                ignore_default_args=["--enable-automation"],
-                args=["--disable-blink-features=AutomationControlled"],
-            )
-        except Exception as exc:
-            raise RuntimeError(
-                "Microsoft Edge tidak bisa dibuka oleh Playwright. "
-                "Pastikan Edge terpasang dan jalankan: py -m pip install playwright"
-            ) from exc
+        launch_kwargs: dict[str, Any] = {
+            "headless": args.headless,
+            "ignore_default_args": ["--enable-automation"],
+            "args": ["--disable-blink-features=AutomationControlled"],
+        }
+        browser: Browser | None = None
+        if use_msedge:
+            try:
+                browser = await playwright.chromium.launch(
+                    channel="msedge",
+                    **launch_kwargs,
+                )
+            except Exception:
+                browser = None
+
+        if browser is None:
+            try:
+                browser = await playwright.chromium.launch(**launch_kwargs)
+            except Exception as exc:
+                raise RuntimeError(
+                    "Browser Playwright (Chromium/Edge) tidak bisa dibuka. "
+                    "Pastikan playwright terpasang dan jalankan: playwright install chromium"
+                ) from exc
 
         try:
             tasks = [

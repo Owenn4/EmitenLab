@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SPK x Data Mining | IDX Equity Cockpit</title>
+<title>emitenLab | IDX Equity Cockpit</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -61,7 +61,11 @@ body{
 }
 .wrap{max-width:1380px;margin:0 auto;padding:0 32px}
 
-header{padding:42px 0 26px;border-bottom:1px solid var(--line);transition:border-color .2s ease}
+header{padding:34px 0 26px;border-bottom:1px solid var(--line);transition:border-color .2s ease}
+.brand-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:16px;flex-wrap:wrap}
+.brand-logo-wrap{display:inline-flex;align-items:center;padding:6px 12px;border-radius:8px;background:#14171E;border:1px solid var(--line);transition:background-color .2s ease, border-color .2s ease}
+[data-theme="dark"] .brand-logo-wrap{background:transparent;border-color:transparent;padding:2px 0}
+.brand-logo-img{height:30px;width:auto;display:block}
 .meta{display:flex;align-items:center;gap:12px;font:11px var(--font-mono);letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin-bottom:14px;flex-wrap:wrap}
 .pill-live{display:inline-flex;align-items:center;gap:6px;background:var(--b2);color:var(--success);padding:3px 9px;border-radius:999px;font:600 10px var(--font-mono)}
 .pill-live::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block}
@@ -303,13 +307,18 @@ footer{border-top:1px solid var(--line);padding:22px 0 44px;color:var(--mute);fo
 <body>
 <div class="wrap">
 <header class="fade">
+  <div class="brand-bar">
+    <div class="brand-logo-wrap">
+      <img src="/static/emitenlab-logo.png" alt="emitenLab" class="brand-logo-img">
+    </div>
+    <button class="theme-toggle-btn" id="theme-toggle" title="Toggle Theme (Hotkey: d)">
+      <span id="theme-icon" style="display:inline-flex;align-items:center"></span> <span id="theme-text">Dark</span>
+    </button>
+  </div>
   <div class="meta">
     <span>IDX Non-Financial Universe / 2020–2024 Audited Financials</span>
     <span class="pill-live" id="live-indicator">Engine Active</span>
     <span id="active-k-badge" style="font-family:var(--font-mono)">K-Means (k=3) + TOPSIS</span>
-    <button class="theme-toggle-btn" id="theme-toggle" title="Toggle Theme (Hotkey: d)">
-      <span id="theme-icon">🌙</span> <span id="theme-text">Dark</span>
-    </button>
   </div>
   <h1>100 Listed IDX Companies: 3-Tier Classification & Multi-Criteria Ranking</h1>
   <p>Dynamic Multi-Criteria Decision Support (TOPSIS) unified with Unsupervised Machine Learning (K-Means Clustering & PCA). Adjust the strategy weights below to recompute rankings live in the browser.</p>
@@ -382,7 +391,6 @@ footer{border-top:1px solid var(--line);padding:22px 0 44px;color:var(--mute);fo
       <div class="legend" id="leg"></div>
       <div class="sub-row">
         <span id="pca-variance" style="font-family:var(--font-mono);font-size:11px">Cumulative Explained Variance: --</span>
-        <span style="font-size:12px">Point size reflects TOPSIS closeness score ($V_i$)</span>
       </div>
     </div>
 
@@ -394,9 +402,6 @@ footer{border-top:1px solid var(--line);padding:22px 0 44px;color:var(--mute);fo
       <div class="row" style="margin-top:18px">
         <span style="color:var(--mute);font-size:12px">Normalized weights: &sum;w = 1.00</span>
         <button class="btn" id="aud">Audit matrix <kbd style="background:var(--key);color:var(--ink);border-color:var(--line)">m</kbd></button>
-      </div>
-      <div class="callout">
-        <b>Mathematical Note:</b> TOPSIS normalizes these 4 vectors across the universe ($r_{ij} = x_{ij}/\sqrt{\sum x_{kj}^2}$), multiplies by strategy weights ($v_{ij}$), and computes Euclidean distances to the Ideal Positive ($A^+$) and Negative ($A^-$) solutions.
       </div>
     </div>
 
@@ -471,11 +476,14 @@ function initTheme(){
   setTheme(isDark?'dark':'light');
 }
 
+const SUN_SVG='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+const MOON_SVG='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+
 function setTheme(theme){
   document.documentElement.setAttribute('data-theme', theme);
   localStorage.setItem('theme', theme);
   const isDark=theme==='dark';
-  $('#theme-icon').textContent=isDark?'☀️':'🌙';
+  $('#theme-icon').innerHTML=isDark?SUN_SVG:MOON_SVG;
   $('#theme-text').textContent=isDark?'Light':'Dark';
   // Re-draw charts with theme colors
   scatter();
@@ -647,7 +655,7 @@ function detail(){
     </div>
     
     <div style="margin-top:6px;font-size:11.5px;color:var(--mute)">
-      Euclidean Separation: D+ (Ideal Best) = <span style="font-family:var(--font-mono);color:var(--ink);font-weight:600">${r.dp.toFixed(4)}</span> | D- (Ideal Worst) = <span style="font-family:var(--font-mono);color:var(--ink);font-weight:600">${r.dm.toFixed(4)}</span> | TOPSIS Score $V_i$ = <span style="font-family:var(--font-mono);color:var(--c1);font-weight:700">${r.score.toFixed(4)}</span>
+      Euclidean Separation: <i>D</i><sup>+</sup> (Ideal Best) = <span style="font-family:var(--font-mono);color:var(--ink);font-weight:600">${r.dp.toFixed(4)}</span> | <i>D</i><sup>&minus;</sup> (Ideal Worst) = <span style="font-family:var(--font-mono);color:var(--ink);font-weight:600">${r.dm.toFixed(4)}</span> | TOPSIS Score <i>V</i><sub>i</sub> = <span style="font-family:var(--font-mono);color:var(--c1);font-weight:700">${r.score.toFixed(4)}</span>
     </div>
 
     <!-- 4-Year CAGR Growth Metrics -->
@@ -672,7 +680,8 @@ function detail(){
     <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn sm" style="background:var(--c1);color:#fff;border:none;font-weight:600" onclick="openTradingViewChart('${esc(r.ticker)}')">
-          📈 Buka TradingView Chart (IDX:${esc(r.ticker)})
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+          Buka TradingView Chart (IDX:${esc(r.ticker)})
         </button>
         <button class="btn ghost sm" onclick="showRawStatements('${esc(r.ticker)}')">
           Audited Annual History (2020–2024) &rarr;
@@ -810,24 +819,24 @@ function audit(){
     <h3>Normalized Criteria Weights (w)</h3>
     <code style="display:block;background:var(--key);padding:8px 12px;border-radius:6px;font:13px var(--font-mono);border:1px solid var(--line)">w = [ ${f(t.wn,3)} ]</code>
     
-    <h3>Ideal Solutions in Weighted Space (V)</h3>
+    <h3>Ideal Solutions in Weighted Space (<i>V</i>)</h3>
     <div style="background:var(--key);padding:10px 14px;border-radius:6px;font:12px var(--font-mono);border:1px solid var(--line)">
-      <b>A+ (Positive Ideal):</b> ${f(t.Ap)}<br>
-      <b>A- (Negative Ideal):</b> ${f(t.Am)}
+      <b><i>A</i><sup>+</sup> (Positive Ideal):</b> ${f(t.Ap)}<br>
+      <b><i>A</i><sup>&minus;</sup> (Negative Ideal):</b> ${f(t.Am)}
     </div>
 
-    <h3>Top 10 Alternatives Decision Matrix (m = ${S.length}, n = 4)</h3>
+    <h3>Top 10 Alternatives Decision Matrix (<i>m</i> = ${S.length}, <i>n</i> = 4)</h3>
     <div style="overflow:auto;margin-top:10px;border-top:1px solid var(--line)">
       <table>
         <thead>
           <tr>
             <th>#</th>
             <th>Ticker</th>
-            <th>Normalized (r_ij)</th>
-            <th>Weighted (v_ij)</th>
-            <th>D+</th>
-            <th>D-</th>
-            <th>Score (V_i)</th>
+            <th>Normalized (<i>r</i><sub>ij</sub>)</th>
+            <th>Weighted (<i>v</i><sub>ij</sub>)</th>
+            <th><i>D</i><sup>+</sup></th>
+            <th><i>D</i><sup>&minus;</sup></th>
+            <th>Score (<i>V</i><sub>i</sub>)</th>
             <th>Decision</th>
           </tr>
         </thead>
@@ -850,9 +859,9 @@ function audit(){
 
     <div class="callout" style="margin-top:16px">
       <b>Formulas Applied:</b><br>
-      Vector Normalization: <code>r_ij = x_ij / &radic;(&sum; x_kj&sup2;)</code><br>
-      Weighted Matrix: <code>v_ij = w_j &middot; r_ij</code><br>
-      Closeness Coefficient: <code>V_i = D_i&minus; / (D_i+ + D_i&minus;)</code>
+      Vector Normalization: <code><i>r</i><sub>ij</sub> = <i>x</i><sub>ij</sub> / &radic;(&sum; <i>x</i><sub>kj</sub><sup>2</sup>)</code><br>
+      Weighted Matrix: <code><i>v</i><sub>ij</sub> = <i>w</i><sub>j</sub> &middot; <i>r</i><sub>ij</sub></code><br>
+      Closeness Coefficient: <code><i>V</i><sub>i</sub> = <i>D</i><sub>i</sub><sup>&minus;</sup> / (<i>D</i><sub>i</sub><sup>+</sup> + <i>D</i><sub>i</sub><sup>&minus;</sup>)</code>
     </div>
   `;
   $('#dlg').showModal();

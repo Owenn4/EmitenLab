@@ -1,5 +1,5 @@
 """
-Data Ingestion and Feature Engineering module for SPK x Data Mining.
+Data Ingestion and Feature Engineering module for EmitenLab.
 Extracts fundamental and financial metrics for 100 non-financial IDX stocks (2020-2024).
 """
 
@@ -12,7 +12,7 @@ import numpy as np
 
 from backend.data.idx_parser import get_30_non_financial_data, get_100_non_financial_data, parse_uploaded_reports_directory
 
-logger = logging.getLogger("spk_mining.ingestion")
+logger = logging.getLogger("emitenlab.ingestion")
 
 DEFAULT_100_TICKERS = [
     # 1. Consumer Non-Cyclical (15)

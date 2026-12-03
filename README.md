@@ -1,132 +1,179 @@
-# SPK x Data Mining: Quantitative Equity Decision Platform
+# EmitenLab: Quantitative Equity Decision Platform
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688.svg)](https://fastapi.tiangolo.com/)
 [![Scikit-Learn](https://img.shields.io/badge/scikit--learn-1.4%2B-F7931E.svg)](https://scikit-learn.org/)
-[![Tests](https://img.shields.io/badge/tests-7%2F7%20passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/tests-8%2F8%20passed-brightgreen.svg)]()
 
-Platform Sistem Pendukung Keputusan (SPK) berbasis institusional yang mengintegrasikan **Unsupervised Machine Learning (K-Means Clustering & PCA)** dengan **Multi-Criteria Decision Making (TOPSIS)** untuk mengevaluasi dan merangking emiten saham sektor non-keuangan di Bursa Efek Indonesia (BEI / IDX) berdasarkan kinerja pertumbuhan finansial tahunan 5 periode (2020–2024 / 2021–2025).
-
----
-
-## 1. Latar Belakang & Batasan Penelitian
-
-Dalam menyaring dan menganalisis performa saham, analis menghadapi dua tantangan utama:
-1. **Behavioral Cohort Bias:** Karakteristik keuangan antar industri sangat bervariasi. Membandingkan seluruh saham secara acak tanpa segmentasi kelompok membuat perusahaan padat modal terlihat bias jika dibandingkan dengan industri beraset ringan.
-2. **Subjective Ranking Dilemma:** Menentukan emiten "terbaik" di antara kriteria yang saling bertolak belakang (pertumbuhan omzet vs laba bersih vs ekspansi aset vs pertumbuhan ekuitas modal) memerlukan trade-off multi-kriteria yang terukur secara matematis.
-
-Platform ini menjembatani kedua paradigma:
-- **Data Mining (K-Means & PCA):** Secara otomatis mengelompokkan emiten ke dalam kohort karakter pertumbuhan (misal: *Aggressive High-Growth*, *Steady Compounder*, dan *Mature / Defensive*) dengan reduksi dimensi 2D PCA.
-- **SPK (TOPSIS):** Menghitung perangkingan objektif menggunakan metode *Technique for Order Preference by Similarity to Ideal Solution* (TOPSIS) dengan bobot kriteria yang dapat disimulasikan secara dinamis (*live interactive sliders*).
-
-> **Mengapa Hanya Sektor Non-Keuangan? (Batasan Metodologis Resmi IDX-IC)**  
-> Lembaga keuangan dan perbankan (Klasifikasi Resmi BEI: **IDX-IC Sektor Keuangan / `IDXFINANCE`**) memiliki struktur neraca yang berbeda secara fundamental: dana pihak ketiga (DPK/tabungan) dicatat sebagai liabilitas dan kredit dicatat sebagai aset, dengan rasio leverage normal mencapai 6x–10x ekuitas. Memasukkan sektor perbankan akan merusak standardisasi varians $Z$-Score pada K-Means dan mendistorsi Solusi Ideal Positif ($A^+$) TOPSIS secara tidak realistis. Oleh karena itu, batasan masalah secara ketat difokuskan pada sektor riil non-keuangan (*apples-to-apples comparison*).
+**EmitenLab** adalah platform *Decision Support System* (Sistem Pendukung Keputusan / SPK) dan analisis kuantitatif berbasis web yang mengintegrasikan **Unsupervised Machine Learning (K-Means Clustering & PCA)** dengan **Multi-Criteria Decision Making (TOPSIS)** untuk mengelompokkan, mengklasifikasikan ke dalam **3-Tier Investasi**, serta merangking **100 emiten saham non-keuangan di Bursa Efek Indonesia (BEI / IDX)** berdasarkan laporan keuangan tahunan teraudit periode **2020–2024**.
 
 ---
 
-## 2. Alur Metodologi & Formulasi Matematis
+## 1. Latar Belakang & Batasan Metodologis
+
+Dalam menyaring dan menganalisis performa fundamental emiten IDX, analis menghadapi dua tantangan utama:
+1. **Behavioral Cohort Bias:** Karakteristik struktur modal dan laju pertumbuhan antar industri sangat bervariasi. Membandingkan seluruh saham secara langsung tanpa segmentasi kohort membuat perusahaan padat modal terlihat bias saat disandingkan dengan sektor beraset ringan.
+2. **Subjective Ranking Dilemma:** Menentukan emiten terbaik di antara kriteria pertumbuhan yang saling beradu (*trade-off* antara pertumbuhan omzet, laba bersih, ekspansi aset, dan ekuitas) memerlukan kalkulasi multi-kriteria yang deterministik dan transparan.
+
+**EmitenLab** menjembatani kedua pendekatan tersebut melalui dua tahap analitik:
+- **Tahap 1 — Data Mining (K-Means & PCA):** Mengelompokkan emiten secara otomatis ke dalam kohort perilaku pertumbuhan dan memetakannya ke **3-Tier Klasifikasi Investasi** (*Tier 1: Recommended Buy / Top Performers*, *Tier 2: Stagnant Hold / Defensive*, *Tier 3: Underperforming / Avoid*) lengkap dengan proyeksi reduksi dimensi **PCA 2D & 3D**.
+- **Tahap 2 — SPK (TOPSIS):** Menghitung skor kedekatan relatif ($V_i \in [0, 1]$), peringkat keseluruhan (*overall rank*), dan peringkat dalam tier (*within-tier rank*) dengan bobot kriteria yang dapat disimulasikan secara *real-time* di peramban.
+
+> **Mengapa Hanya Sektor Non-Keuangan? (Batasan Resmi IDX-IC)**  
+> Lembaga keuangan dan perbankan (Klasifikasi Resmi BEI: **IDX-IC Sektor Keuangan / `IDXFINANCE`** — bank, multifinance, asuransi, sekuritas) memiliki struktur neraca yang berbeda secara fundamental: dana pihak ketiga (DPK/tabungan) dicatat sebagai liabilitas dan kredit dicatat sebagai aset, dengan rasio *leverage* wajar mencapai 6x–10x ekuitas. Memasukkan sektor keuangan akan merusak standardisasi varians $Z$-Score pada K-Means dan mendistorsi Solusi Ideal Positif ($A^+$) pada TOPSIS. Modul `backend/data/sector_validator.py` secara otomatis memfilter dan menolak ticker sektor keuangan dengan penjelasan metodologis.
+
+---
+
+## 2. Cakupan Dataset (100 Emiten IDX × 8 Sektor Non-Keuangan)
+
+Dataset inti (`data/financial_raw.csv` & `data/kmeans_dataset_yoy.csv`) mencakup **500 baris laporan keuangan tahunan teraudit (100 emiten × 5 tahun: 2020–2024)** yang tersebar pada 8 sektor non-keuangan IDX:
+
+| Sektor Non-Keuangan | Jumlah Emiten | Contoh Ticker |
+| :--- | :---: | :--- |
+| **Consumer Non-Cyclical** | 15 | `ICBP`, `INDF`, `MYOR`, `UNVR`, `CPIN`, `CLEO` |
+| **Energy** | 15 | `ADRO`, `PTBA`, `PGAS`, `MEDC`, `AKRA`, `RAJA` |
+| **Basic Materials** | 15 | `ANTM`, `INCO`, `MDKA`, `TPIA`, `BRPT`, `INKP` |
+| **Infrastructure / Telecommunications** | 15 | `TLKM`, `EXCL`, `ISAT`, `JSMR`, `TOWR`, `PGEO` |
+| **Industrials** | 10 | `ASII`, `UNTR`, `HEXA`, `AUTO`, `SMSM` |
+| **Healthcare** | 10 | `KLBF`, `MIKA`, `SILO`, `HEAL`, `SIDO` |
+| **Consumer Cyclical** | 10 | `ACES`, `MAPI`, `ERAA`, `AMRT`, `MAPA` |
+| **Technology** | 10 | `GOTO`, `BUKA`, `EMTK`, `DCII`, `MTDL` |
+| **Total Universe Default** | **100** | — |
+
+Setiap emiten juga dilengkapi rasio fundamental pendukung (**ROA**, **ROE**, **DER**) serta nilai rata-rata 5 tahun (*Revenue*, *Net Income*, *Total Assets*, *Total Equity* dalam miliar IDR).
+
+---
+
+## 3. Alur Metodologi & Formulasi Matematis
 
 ```
-                  [ Audited IDX Financials (2020–2024 / 2021–2025) ]
-                                          │
-                                          ▼
-                  [ Ekstraksi 4 Indikator Pertumbuhan Tahunan (YoY) ]
-                        (Revenue, Net Income, Assets, Equity)
-                                          │
-                   ┌──────────────────────┴──────────────────────┐
-                   ▼                                             ▼
-        [ K-Means Clustering ]                        [ TOPSIS Ranking ]
-     • Standarisasi Z-Score                        • Normalisasi Vektor (r_ij)
-     • Optimasi k (Elbow & Silhouette)             • Matriks Terbobot (v_ij)
-     • Reduksi Dimensi PCA (PC1 & PC2)             • Solusi Ideal (A+ / A-)
-     • Profil Kohort Karakter Emiten               • Jarak Euclidean (D+ / D-)
-                   │                               • Nilai Preferensi / Skor (V_i)
-                   └──────────────────────┬──────────────────────┘
-                                          ▼
-                      [ High-Density Quantitative Cockpit ]
-                       • Bobot Kriteria Interaktif & Presets
-                       • Peta Persebaran PCA 2D Interaktif
-                       • Tabel Perangkingan & Audit Matrix Modal
+                [ Audited IDX Financials (2020–2024, 100 Emiten) ]
+                                        │
+                                        ▼
+                [ Ekstraksi 4 Indikator Pertumbuhan Tahunan (YoY) ]
+                      (Revenue, Net Income, Assets, Equity)
+                                        │
+                 ┌──────────────────────┴──────────────────────┐
+                 ▼                                             ▼
+      [ K-Means Clustering ]                        [ TOPSIS Ranking ]
+   • Standarisasi Z-Score                        • Normalisasi Vektor (r_ij)
+   • Optimasi k (Elbow & Silhouette)             • Matriks Terbobot (v_ij)
+   • Reduksi Dimensi PCA (2D & 3D)               • Solusi Ideal (A+ / A-)
+   • Pemetaan Kohort → 3-Tier Classification     • Jarak Euclidean (D+ / D-)
+                 │                               • Skor Preferensi (V_i) & Rank
+                 └──────────────────────┬──────────────────────┘
+                                        ▼
+                      [ EmitenLab Quantitative Cockpit ]
+                       • Live TOPSIS Weight Mixer & Presets
+                       • PCA 2D Scatter & Dynamic k Switcher (k=2..6)
+                       • Diagnostics (Elbow Inertia & Silhouette)
+                       • Live TradingView Technical Chart (IDX:<TICKER>)
+                       • Audit Matrix Modal & Raw Financials Viewer
 ```
 
-### A. Ekstraksi Metrik Pertumbuhan Tahunan
-Berdasarkan data laporan keuangan teraudit per tahun:
+### A. Ekstraksi Metrik Pertumbuhan Tahunan (`backend/data/ingestion.py`)
+Berdasarkan data laporan keuangan teraudit per tahun (2020–2024):
 $$\text{YoY Growth} = \frac{\text{Nilai}_t - \text{Nilai}_{t-1}}{|\text{Nilai}_{t-1}|} \times 100\%$$
-- **Revenue Growth ($C_1$):** Laju ekspansi omzet usaha (skala bisnis).
-- **Net Income Growth ($C_2$):** Laju pertumbuhan profitabilitas bersih.
-- **Asset Growth ($C_3$):** Laju ekspansi kapasitas dan aset riil.
-- **Equity Growth ($C_4$):** Laju pemupukan modal bersih pemegang saham.
 
-### B. Data Mining: K-Means & PCA (`backend/mining/clustering.py`)
+Empat kriteria pertumbuhan utama (*benefit criteria*) beserta bobot bawaan pada `backend/spk/topsis.py`:
+- **Revenue Growth ($C_1$, $w = 0.30$):** Laju rata-rata pertumbuhan pendapatan usaha.
+- **Net Income Growth ($C_2$, $w = 0.35$):** Laju rata-rata pertumbuhan laba bersih.
+- **Asset Growth ($C_3$, $w = 0.15$):** Laju ekspansi kapasitas dan total aset.
+- **Equity Growth ($C_4$, $w = 0.20$):** Laju pertumbuhan ekuitas bersih pemegang saham.
+
+### B. Data Mining: K-Means, PCA & 3-Tier Classification (`backend/mining/clustering.py`)
 1. **Standardisasi Fitur ($Z$-Score):**
    $$z = \frac{x - \mu}{\sigma}$$
-2. **Validasi Jumlah Klaster ($k=3$):**
-   - **Elbow Method:** Menemukan titik siku penurunan inersia paling efisien pada $k=3$ (Inersia 30.72 vs $k=2$ 52.44).
-   - **Silhouette Analysis:** Memastikan pemisahan antar-kelompok tegas tanpa tumpang tindih ($s = 0.4368$ pada $k=3$).
-3. **PCA 2D Dimensionality Reduction:**
-   - Memproyeksikan 4 dimensi kriteria ke bidang 2D ($PC_1$ dan $PC_2$) dengan menangkap **98.04% total varians terjelaskan**.
+2. **Evaluasi Jumlah Klaster ($k = 2 \dots 8$):**
+   - **Silhouette Analysis:** Puncak skor kohesi & separasi tercapai pada **$k = 3$** dengan **Silhouette Score $s = 0.3289$** (dibanding $k=2$: $0.3147$, $k=4$: $0.3174$).
+   - **Elbow Method (Inertia/WCSS):** Penurunan inersia dari $253.93$ ($k=2$) menjadi **$203.91$** ($k=3$).
+3. **Reduksi Dimensi PCA:**
+   - **PCA 2D** ($PC_1 = 59.34\%$, $PC_2 = 19.74\%$) menangkap **79.08%** total varians.
+   - **PCA 3D** menambahkan $PC_3 = 13.99\%$ sehingga total varians mencapai **93.07%**.
+4. **Profil Klaster & Klasifikasi 3-Tier ($k=3$):**
+   - **Tier 1 — *Aggressive High-Growth Expansion* (27 emiten):** Rata-rata pertumbuhan omzet $+15.93\%$, laba bersih $+15.88\%$, aset $+14.77\%$, ekuitas $+13.94\%$ (ROA $8.9\%$, ROE $16.51\%$). Rekomendasi: *Recommended Buy / Strong Buy*.
+   - **Tier 2 — *Steady Compounder & Value Creator* (61 emiten):** Rata-rata pertumbuhan omzet $+5.03\%$, laba bersih $+7.23\%$, aset $+5.47\%$, ekuitas $+6.50\%$ (ROA $7.43\%$, ROE $14.04\%$). Rekomendasi: *Stagnant Hold*.
+   - **Tier 3 — *Underperforming / Distressed* (12 emiten):** Rata-rata pertumbuhan omzet $-1.51\%$, laba bersih $-14.82\%$, aset $-1.71\%$, ekuitas $-3.47\%$ (ROA $0.61\%$, ROE $6.65\%$, DER $1.98\text{x}$). Rekomendasi: *Underperforming / Avoid*.
 
 ### C. Sistem Pendukung Keputusan: TOPSIS (`backend/spk/topsis.py`)
-1. **Normalisasi Vektor ($R$):**
-   $$r_{ij} = \frac{x_{ij}}{\sqrt{\sum_{k=1}^m x_{kj}^2}}$$
-2. **Matriks Normalisasi Terbobot ($V$):**
-   $$v_{ij} = w_j \cdot r_{ij}, \quad \text{dengan } \sum w_j = 1.0$$
-3. **Penentuan Solusi Ideal Positif ($A^+$) dan Negatif ($A^-$):**
-   $$A^+ = \{ \max_i(v_{ij}) \}, \quad A^- = \{ \min_i(v_{ij}) \}$$
-4. **Jarak Pemisahan Euclidean ($D_i^+$ dan $D_i^-$):**
-   $$D_i^+ = \sqrt{\sum_{j=1}^n (v_{ij} - v_j^+)^2}, \quad D_i^- = \sqrt{\sum_{j=1}^n (v_{ij} - v_j^-)^2}$$
-5. **Skor Kedekatan Relatif ($V_i$):**
-   $$V_i = \frac{D_i^-}{D_i^+ + D_i^-}, \quad V_i \in [0, 1]$$
+1. **Normalisasi Vektor ($R$):** $r_{ij} = \frac{x_{ij}}{\sqrt{\sum_{k=1}^m x_{kj}^2}}$
+2. **Matriks Normalisasi Terbobot ($V$):** $v_{ij} = w_j \cdot r_{ij}$, dengan $\sum w_j = 1.0$
+3. **Solusi Ideal Positif ($A^+$) & Negatif ($A^-$):** $A^+ = \{ \max_i(v_{ij}) \}$, $A^- = \{ \min_i(v_{ij}) \}$ (untuk kriteria *benefit*)
+4. **Jarak Euclidean:** $D_i^+ = \sqrt{\sum_{j=1}^n (v_{ij} - v_j^+)^2}$, $D_i^- = \sqrt{\sum_{j=1}^n (v_{ij} - v_j^-)^2}$
+5. **Skor Kedekatan Relatif ($V_i$):** $V_i = \frac{D_i^-}{D_i^+ + D_i^-}, \quad V_i \in [0, 1]$
 
 ---
 
-## 3. Struktur Direktori Proyek
+## 4. Struktur Direktori Proyek
 
 ```
-SPK X Data Mining/
+EmitenLab/
 ├── backend/
-│   ├── main.py                  # Entrypoint server FastAPI & static mounting
+│   ├── main.py                  # Entrypoint server FastAPI & static UI mounting
 │   ├── api/
-│   │   └── routes.py            # Endpoint REST (Stocks, Clusters, TOPSIS, Delete)
+│   │   └── routes.py            # Endpoint REST (Stocks, Validate, Scrape, Upload, Cluster, TOPSIS)
 │   ├── data/
-│   │   ├── download.py          # Modul unduhan laporan keuangan IDX via Playwright Edge
+│   │   ├── download.py          # Downloader laporan keuangan IDX via Playwright headless browser
+│   │   ├── idx_scraper.py       # Scraper API IDX + fallback yfinance & local caching
 │   │   ├── extract.py           # Ekstraktor openpyxl sheet [1000000], [1210000], [1321000]
-│   │   ├── idx_parser.py        # Parser & penghubung dataset fundamental
-│   │   ├── ingestion.py         # Universe manager & agregasi metrik
-│   │   └── sector_validator.py  # Validator sektor IDX-IC (IDXFINANCE blacklist filter)
+│   │   ├── idx_parser.py        # Parser workbook .xlsx/.zip & agregasi metrik fundamental
+│   │   ├── ingestion.py         # Universe manager, perhitungan YoY/ROA/ROE/DER & persistence
+│   │   └── sector_validator.py  # Validator sektor IDX-IC (filter blacklist IDXFINANCE)
 │   ├── mining/
-│   │   └── clustering.py        # K-Means, Silhouette, Elbow, dan PCA
+│   │   └── clustering.py        # K-Means, Elbow, Silhouette, PCA 2D/3D, & 3-Tier mapping
 │   └── spk/
-│       └── topsis.py            # Normalisasi matriks, pembobotan, dan skor Vi
+│       └── topsis.py            # Kalkulator TOPSIS, 3-Tier & within-tier ranking
 ├── frontend/
 │   └── static/
-│       └── index.html           # Single-page terminal cockpit (Plus Jakarta Sans, Light/Dark)
-├── docs/                        # Dokumen laporan tugas & fase CRISP-DM (.pdf)
-│   ├── Business Understanding.pdf
-│   ├── Data Understanding.pdf
-│   └── Week 3 - Data Preparation.pdf
+│       ├── index.html           # Single-page quantitative cockpit (4 tabs, TradingView, Light/Dark)
+│       └── emitenlab-logo.png   # Aset logo resmi EmitenLab
 ├── data/
-│   ├── financial_raw.csv        # 151 baris data laporan keuangan 5 tahun audited
-│   ├── financial_raw.xlsx       # Workbook data mentah audited
-│   ├── kmeans_dataset_yoy.csv   # Dataset agregat rata-rata pertumbuhan YoY
-│   └── data_quality_report.csv  # Laporan audit integritas data (CRISP-DM Tahap 3)
+│   ├── financial_raw.csv        # 500 baris data laporan keuangan teraudit (100 emiten × 5 tahun)
+│   ├── financial_raw.xlsx       # Workbook data mentah teraudit
+│   ├── kmeans_dataset_yoy.csv   # Dataset agregat YoY growth & rasio (ROA, ROE, DER)
+│   ├── data_quality_report.csv  # Laporan audit integritas data (CRISP-DM Tahap 3)
+│   ├── parsed_idx_metrics.json  # Cache metrik hasil parsing workbook
+│   ├── stocks_cache.json        # Cache data universe saham
+│   └── raw_reports/             # Direktori file .xlsx laporan tahunan IDX per ticker
+├── docs/                        # Dokumen laporan CRISP-DM (.pdf) & panduan presentasi
 ├── tests/
-│   └── test_engine.py           # Unit test suite lengkap (7/7 passed)
+│   └── test_engine.py           # Integration & unit test suite (8/8 passed)
 ├── LOGBOOK.md                   # Logbook perkembangan berkala dan solusi teknis
 ├── requirements.txt             # Dependensi Python
-└── pytest.ini                   # Konfigurasi pengujian
+└── pytest.ini                   # Konfigurasi pengujian pytest
 ```
 
 ---
 
-## 4. Cara Menjalankan Aplikasi
+## 5. Endpoint REST API (`backend/api/routes.py`)
+
+| Method | Endpoint | Deskripsi |
+| :--- | :--- | :--- |
+| `GET` | `/api/health` | Status kesehatan layanan (`EmitenLab Engine`) |
+| `GET` | `/api/stocks` / `/api/data` | Mengambil data fundamental seluruh emiten di universe aktif |
+| `GET` | `/api/stocks/raw?ticker=...` | Riwayat item laporan keuangan tahunan teraudit (2020–2024) |
+| `GET` | `/api/stocks/validate?query=...` | Pre-flight validasi ticker (non-keuangan diterima vs `IDXFINANCE` ditolak) |
+| `POST` | `/api/data/scrape` | Menambah & men-scrape ticker baru ke universe (otomatis menolak sektor keuangan) |
+| `POST` | `/api/data/upload` | Unggah file `.xlsx` / `.xls` / `.zip` laporan keuangan untuk di-parse |
+| `POST` | `/api/data/reset-universe` | Mengembalikan universe ke dataset default non-keuangan |
+| `DELETE` | `/api/stocks/{ticker}` | Menghapus emiten tertentu dari universe evaluasi (tersedia juga `POST /api/stocks/delete`) |
+| `GET` / `POST` | `/api/cluster` / `/api/mining/cluster` | Menjalankan K-Means clustering (`k=2..8`), PCA 2D/3D, & 3-Tier summary |
+| `GET` | `/api/mining/elbow` | Menghitung kurva Elbow Inertia & Silhouette score (`k=2..8`) |
+| `GET` / `POST` | `/api/spk/topsis` / `/api/spk/rank` | Menghitung peringkat TOPSIS, skor $V_i$, $D^+/D^-$, dan *within-tier rank* |
+| `GET` | `/api/spk/criteria` | Mengambil definisi & bobot default kriteria TOPSIS |
+
+---
+
+## 6. Cara Menjalankan Aplikasi
 
 ### Prasyarat
-- Python 3.10 atau versi yang lebih baru
+- Python 3.10 atau lebih baru
 - Virtual environment disarankan (`.venv`)
 
 ### 1. Instalasi Dependensi
 ```bash
+python -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
@@ -143,11 +190,15 @@ Buka peramban (browser) dan akses **`http://localhost:8000`**.
 
 ---
 
-## 5. Fitur Utama Terminal Web
-- **3 Tab Analitik Utama:** `PCA scatter (1)`, `Weights (2)`, `Diagnostics (3)`.
-- **Live Decision Re-Ranking:** Menggeser slider kriteria langsung menghitung ulang peringkat TOPSIS secara *real-time* di memori peramban.
-- **Peta Persebaran PCA 2D:** Visualisasi interaktif titik klaster emiten lengkap dengan lingkar fokus (*focus ring*) dan identifikasi klaster.
-- **Audit Matrix Modal (Hotkey `m`):** Menampilkan transparansi perhitungan matematis ($r_{ij}$, $v_{ij}$, $A^+$, $A^-$, $D^+$, $D^-$) untuk keperluan sidang/pertanggungjawaban akademis.
-- **Audited Financial Statements Viewer:** Klik salah satu emiten untuk melihat riwayat data mentah hasil ekstraksi dari file Excel BEI per tahunnya.
-- **Opsi Hapus Emiten:** Tombol `✕` pada tabel untuk menyimulasikan evaluasi jika emiten tertentu dikeluarkan dari universe.
-- **Tema Gelap & Terang (Hotkey `d`):** Skema warna *High-Contrast* yang dirancang ergonomis untuk presentasi.
+## 7. Fitur Utama Cockpit Web (`frontend/static/index.html`)
+
+- **4 Tab Analitik Terintegrasi:**
+  1. **PCA Scatter (`1`):** Peta persebaran klaster 2D interaktif dengan *focus ring*, persentase varians terjelaskan, dan *dynamic $k$ switcher* ($k = 2 \dots 6$).
+  2. **Weights (`2`):** Slider bobot kriteria TOPSIS secara langsung (*real-time* di memori peramban) lengkap dengan 4 *Strategy Presets* (*Balanced LQ45*, *Aggressive Growth*, *Defensive Quality*, *Asset Expansion*).
+  3. **Diagnostics (`3`):** Grafik batang interaktif *Elbow Method (Inertia)* dan *Silhouette Analysis* untuk validasi $k$ optimal.
+  4. **Chart (`4`):** Integrasi widget **TradingView** real-time (`IDX:<TICKER>`) lengkap dengan indikator SMA, RSI, dan Volume (zona waktu Asia/Jakarta).
+- **Tabel Ranking & Filter Sektor:** Filter berdasarkan 8 sektor non-keuangan maupun pencarian ticker/nama (`/` atau `s`), lengkap dengan badge *Tier & Within-Tier Rank*.
+- **Panel Detail Emiten:** Menampilkan skor TOPSIS ($V_i$), jarak ideal ($D^+, D^-$), 4 metrik pertumbuhan YoY dibandingkan rata-rata universe, serta rasio **ROA, ROE, DER**, dan rata-rata laba bersih 5 tahun.
+- **Audit Matrix Modal (`m`):** Transparansi langkah matematis TOPSIS ($w$, $r_{ij}$, $v_{ij}$, $A^+$, $A^-$, $D^+$, $D^-$) untuk Top 10 emiten.
+- **Audited Annual History Viewer:** Klik *Audited Annual History (2020–2024)* pada detail emiten untuk melihat angka mentah per tahun dan nama file sumber `.xlsx` BEI.
+- **Ekspor & Manajemen Universe:** Ekspor peringkat ke **CSV** atau **JSON** (`e`), hapus emiten individual dari universe (`✕`), serta dukungan **Light / Dark Mode** (`d`).

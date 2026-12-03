@@ -16,7 +16,7 @@ import glob
 import logging
 from typing import List, Dict, Optional, Any
 
-logger = logging.getLogger("spk_mining.idx_parser")
+logger = logging.getLogger("emitenlab.idx_parser")
 
 # Grounded 30 Non-Financial IDX Stocks for 2020-2024 Audited Study
 DEFAULT_30_NON_FINANCIAL_METRICS = [

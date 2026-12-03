@@ -13,7 +13,7 @@ from typing import Dict, Any, List, Optional
 import numpy as np
 import pandas as pd
 
-logger = logging.getLogger("spk_mining.topsis")
+logger = logging.getLogger("emitenlab.topsis")
 
 # Default criteria definitions based on 5-Year Audited CAGR Metrics (2020-2024):
 # type: 'benefit' (higher is better) or 'cost' (lower is better)

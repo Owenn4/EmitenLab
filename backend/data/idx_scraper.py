@@ -16,7 +16,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-logger = logging.getLogger("spk_mining.idx_scraper")
+logger = logging.getLogger("emitenlab.idx_scraper")
 
 # Curated catalog of 100 liquid Non-Financial IDX stocks across 8 key sectors
 DEFAULT_100_NON_FINANCIAL_STOCKS = [

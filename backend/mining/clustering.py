@@ -1,5 +1,5 @@
 """
-Clustering and Dimensionality Reduction module for SPK x Data Mining.
+Clustering and Dimensionality Reduction module for EmitenLab.
 Implements K-Means clustering (k=3), PCA (2D & 3D), Elbow Method, and Silhouette Analysis
 with 3-Tier Classification for IDX non-financial equities:
 - Tier 1 (Recommended Buy / Top Performers): High-growth, strong profitability, sustainable leverage.
@@ -16,7 +16,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.decomposition import PCA
 from sklearn.metrics import silhouette_score, silhouette_samples
 
-logger = logging.getLogger("spk_mining.clustering")
+logger = logging.getLogger("emitenlab.clustering")
 
 CLUSTER_FEATURES = ["rev_growth", "net_growth", "asset_growth", "equity_growth"]
 

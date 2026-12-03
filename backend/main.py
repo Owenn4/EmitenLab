@@ -1,5 +1,5 @@
 """
-Main Application Entrypoint for SPK x Data Mining Platform.
+Main Application Entrypoint for EmitenLab Platform.
 Mounts API routes and serves interactive frontend UI.
 """
 
@@ -19,7 +19,7 @@ async def serve_index():
     index_path = os.path.join(static_dir, "index.html")
     if os.path.exists(index_path):
         return FileResponse(index_path)
-    return {"message": "SPK x Data Mining API is running. UI index not found."}
+    return {"message": "EmitenLab API is running. UI index not found."}
 
 if __name__ == "__main__":
     import uvicorn

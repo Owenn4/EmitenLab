@@ -12,7 +12,7 @@ from backend.spk.topsis import (
     DEFAULT_CRITERIA
 )
 
-class TestSPKDataMiningSuite(unittest.TestCase):
+class TestEmitenLabSuite(unittest.TestCase):
     def setUp(self):
         self.cached_data = load_cache()
         self.df = pd.DataFrame(self.cached_data)

@@ -1,5 +1,5 @@
 """
-FastAPI Routes for SPK x Data Mining platform.
+FastAPI Routes for EmitenLab platform.
 Exposes REST endpoints for ingestion, K-Means clustering, PCA coordinates,
 and TOPSIS ranking with customizable criteria weights.
 """
@@ -21,10 +21,10 @@ from backend.data.sector_validator import parse_input_ticker_list, evaluate_tick
 from backend.mining.clustering import run_kmeans_clustering, compute_elbow_and_silhouette
 from backend.spk.topsis import run_topsis, DEFAULT_CRITERIA
 
-logger = logging.getLogger("spk_mining.api")
+logger = logging.getLogger("emitenlab.api")
 
 app = FastAPI(
-    title="SPK x Data Mining - IDX Stock Evaluator",
+    title="EmitenLab - IDX Stock Evaluator",
     description="Hybrid Decision Support System & Machine Learning Clustering for IDX Stocks",
     version="1.0.0"
 )
@@ -58,7 +58,7 @@ class ClusterRequest(BaseModel):
 
 @app.get("/api/health")
 async def health_check():
-    return {"status": "ok", "service": "SPK x Data Mining Engine"}
+    return {"status": "ok", "service": "EmitenLab Engine"}
 
 @app.post("/api/data/scrape")
 async def trigger_idx_scrape(req: ScrapeRequest):

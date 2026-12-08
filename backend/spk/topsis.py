@@ -168,6 +168,10 @@ def run_topsis(
 
     ranked_df = clean_df.sort_values(by="rank", ascending=True).reset_index(drop=True)
 
+    # Clean for JSON serialization (handle NaN/Inf in numeric columns)
+    numeric_cols = ranked_df.select_dtypes(include=[np.number]).columns
+    ranked_df[numeric_cols] = ranked_df[numeric_cols].replace([np.inf, -np.inf], np.nan).fillna(0.0)
+
     # Step matrices
     step_matrices = {
         "criteria": criteria_keys,

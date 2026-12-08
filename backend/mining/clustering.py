@@ -144,6 +144,10 @@ def run_kmeans_clustering(
     coords_3d = pca_3d.fit_transform(X_scaled)
     clean_df["pca_z"] = [round(float(z), 2) for z in coords_3d[:, 2]]
 
+    # Clean for JSON serialization (handle NaN/Inf in numeric columns)
+    numeric_cols = clean_df.select_dtypes(include=[np.number]).columns
+    clean_df[numeric_cols] = clean_df[numeric_cols].replace([np.inf, -np.inf], np.nan).fillna(0.0)
+
     explained_var_2d = [round(float(v) * 100, 2) for v in pca_2d.explained_variance_ratio_]
     explained_var_3d = [round(float(v) * 100, 2) for v in pca_3d.explained_variance_ratio_]
 

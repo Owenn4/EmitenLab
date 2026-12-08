@@ -302,6 +302,15 @@ footer{border-top:1px solid var(--line);padding:22px 0 44px;color:var(--mute);fo
   color:var(--danger);
 }
 .callout{background:var(--key);border-left:3px solid var(--ink);padding:10px 14px;border-radius:0 6px 6px 0;font-size:12.5px;color:var(--ink2);margin-top:14px}
+.scraper-grid{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center}
+@media(max-width:720px){.scraper-grid{grid-template-columns:1fr}}
+.inp-mono{font:13px var(--font-mono);background:var(--key);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 10px;outline:none;width:100%}
+.inp-mono:focus{border-color:var(--ink)}
+.prog-track{width:100%;height:6px;background:var(--line);border-radius:999px;overflow:hidden;margin:10px 0}
+.prog-fill{height:100%;background:var(--c1);width:0%;transition:width .25s ease}
+.log-box{font:11px/1.55 var(--font-mono);background:var(--key);color:var(--ink2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;max-height:170px;overflow:auto;white-space:pre-wrap;margin-top:10px}
+.chips-wrap{display:flex;flex-wrap:wrap;gap:6px;max-height:170px;overflow:auto;padding:8px;background:var(--key);border:1px solid var(--line);border-radius:8px;margin-top:8px}
+.chk-label{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2);cursor:pointer;user-select:none}
 </style>
 </head>
 <body>
@@ -316,11 +325,12 @@ footer{border-top:1px solid var(--line);padding:22px 0 44px;color:var(--mute);fo
     </button>
   </div>
   <div class="meta">
-    <span>IDX Non-Financial Universe / 2020–2024 Audited Financials</span>
+    <span>IDX Non-Financial Universe / 2020–2025 Audited Financials</span>
     <span class="pill-live" id="live-indicator">Engine Active</span>
+    <span id="universe-badge" style="font-family:var(--font-mono)">-- Companies</span>
     <span id="active-k-badge" style="font-family:var(--font-mono)">K-Means (k=3) + TOPSIS</span>
   </div>
-  <h1>100 Listed IDX Companies: 3-Tier Classification & Multi-Criteria Ranking</h1>
+  <h1><span id="hero-count">--</span> Listed IDX Companies: 3-Tier Classification &amp; Multi-Criteria Ranking</h1>
   <p>Dynamic Multi-Criteria Decision Support (TOPSIS) unified with Unsupervised Machine Learning (K-Means Clustering & PCA). Adjust the strategy weights below to recompute rankings live in the browser.</p>
 </header>
 
@@ -332,7 +342,8 @@ footer{border-top:1px solid var(--line);padding:22px 0 44px;color:var(--mute);fo
     <div class="row">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <h2>Ranking Decision Matrix</h2>
-        <span id="table-count-badge" class="tag" style="background:var(--b1);color:var(--c1);border:1px solid rgba(30,96,213,0.3);font-size:11px">100 Emiten Aktif</span>
+        <span id="table-count-badge" class="tag" style="background:var(--b1);color:var(--c1);border:1px solid rgba(30,96,213,0.3);font-size:11px">Loading Emiten...</span>
+        <button class="btn ghost sm" id="btn-open-scraper" title="Scrape &amp; Kelola Emiten IDX (Hotkey: u)">+ Live Scraper <span id="scraper-btn-count" style="font-family:var(--font-mono);opacity:0.75">(--)</span></button>
       </div>
       <div class="filter-box">
         <select id="sector-filter" aria-label="Sector Filter">
@@ -444,6 +455,7 @@ footer{border-top:1px solid var(--line);padding:22px 0 44px;color:var(--mute);fo
 <footer>
   <span><kbd>/</kbd> search</span>
   <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> switch tabs</span>
+  <span><kbd>u</kbd> live scraper</span>
   <span><kbd>m</kbd> audit matrix</span>
   <span><kbd>d</kbd> toggle theme</span>
   <span><kbd>e</kbd> export json</span>
@@ -463,6 +475,76 @@ footer{border-top:1px solid var(--line);padding:22px 0 44px;color:var(--mute);fo
     <button id="dlg-close" style="margin-left:auto;background:none;border:0;color:var(--mute);cursor:pointer;font-size:16px">&times;</button>
   </div>
   <div class="mbody" id="mb"></div>
+</dialog>
+
+<!-- Modal: Live IDX Playwright Scraper & Dynamic Universe Manager -->
+<dialog id="scraper-dlg">
+  <div class="chrome">
+    <i></i><i></i><i></i>
+    <span>idx_live_playwright_scraper.py</span>
+    <button id="scraper-dlg-close" style="margin-left:auto;background:none;border:0;color:var(--mute);cursor:pointer;font-size:16px">&times;</button>
+  </div>
+  <div class="mbody">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+      <div>
+        <h3 style="margin:0">Live IDX Scraper &amp; Universe Manager</h3>
+        <p style="margin:2px 0 0;font-size:12px;color:var(--mute)">Tambahkan emiten non-finansial langsung dari IDX.co.id via Playwright + ekstraksi laporan tahunan (.xlsx). Sektor keuangan (IDXFINANCE) ditolak otomatis.</p>
+      </div>
+      <span id="manage-count-badge" class="tag" style="background:var(--b1);color:var(--c1);border:1px solid rgba(30,96,213,0.3);font-size:11px">-- Aktif</span>
+    </div>
+
+    <div class="scraper-grid" style="margin-top:12px">
+      <input type="text" id="custom-tickers-input" class="inp-mono" placeholder="Masukkan ticker IDX (contoh: AMMN, BREN, PANI, BBCA)" aria-label="Ticker IDX">
+      <div style="display:flex;gap:6px;align-items:center">
+        <input type="number" id="scrape-start-year" class="inp-mono" value="2020" min="2015" max="2026" style="width:76px" title="Tahun Awal">
+        <span style="color:var(--mute);font-size:12px">&ndash;</span>
+        <input type="number" id="scrape-end-year" class="inp-mono" value="2024" min="2015" max="2026" style="width:76px" title="Tahun Akhir">
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="btn sm" id="btn-scrape-custom">Run Live Scraper</button>
+        <button class="btn ghost sm" id="btn-reset-universe" title="Kembalikan ke 100 emiten baseline">Reset 100</button>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;align-items:center">
+      <label class="chk-label">
+        <input type="checkbox" id="scrape-use-playwright" checked>
+        <span>Live Playwright (IDX.co.id .xlsx)</span>
+      </label>
+      <label class="chk-label">
+        <input type="checkbox" id="scrape-allow-fallback" checked>
+        <span>Fallback profil jika laporan .xlsx IDX tidak lengkap</span>
+      </label>
+    </div>
+
+    <div id="scrape-progress-wrap" style="display:none;margin-top:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px">
+        <span id="scrape-status" style="color:var(--ink);font-weight:500">Menyiapkan scraper...</span>
+        <span id="scrape-pct" style="font-family:var(--font-mono);color:var(--c1)">0%</span>
+      </div>
+      <div class="prog-track"><div class="prog-fill" id="scrape-progress-bar"></div></div>
+      <div class="log-box" id="scrape-log-box"></div>
+    </div>
+    <div id="scrape-status-idle" style="font-size:12px;color:var(--mute);margin-top:8px"></div>
+    <div id="scrape-feedback" style="display:none;margin-top:12px"></div>
+
+    <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <b style="font-size:13px;color:var(--ink)">Universe Emiten Aktif (Klik &times; untuk hapus)</b>
+        <span style="font-size:11px;font-family:var(--font-mono);color:var(--mute)">Dinamis &mdash; sinkron ke TOPSIS &amp; K-Means</span>
+      </div>
+      <div class="chips-wrap" id="active-stocks-chips"></div>
+    </div>
+
+    <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span style="font-size:12px;font-weight:600;color:var(--ink)">Upload Manual (.xlsx / .zip):</span>
+        <input type="file" id="file-upload" accept=".xlsx,.xls,.zip" style="font-size:12px;color:var(--mute)">
+        <button class="btn ghost sm" id="btn-upload">Upload &amp; Parse</button>
+      </div>
+      <span id="upload-status" style="font-size:11.5px;color:var(--mute)"></span>
+    </div>
+  </div>
 </dialog>
 
 <script>
@@ -1110,80 +1192,184 @@ $$('[data-chip]').forEach(btn=>{
   };
 });
 
-// Custom Scraper with Financial Sector Rejection
+function syncUniverseLabels(){
+  const count = S.length;
+  const uBadge = $('#universe-badge');
+  if(uBadge) uBadge.textContent = `${count} Companies`;
+  const mainH1 = $('header h1');
+  if(mainH1) mainH1.innerHTML = `<span id="hero-count">${count}</span> Listed IDX Companies: 3-Tier Classification &amp; Multi-Criteria Ranking`;
+  const sBtnCount = $('#scraper-btn-count');
+  if(sBtnCount) sBtnCount.textContent = `(${count})`;
+  const mBadge = $('#manage-count-badge');
+  if(mBadge) mBadge.textContent = `${count} Aktif`;
+}
+
+function renderScrapeFeedback(res){
+  const fb=$('#scrape-feedback');
+  if(!fb) return;
+  let html='';
+  if(res.accepted && res.accepted.length){
+    html+=`<div style="margin-bottom:10px">
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
+        <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c2)"></span>
+        <b style="font-size:12px;color:var(--c2)">Berhasil Di-scrape &amp; Ditambahkan (${res.accepted.length} Emiten Non-Finansial):</b>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        ${res.accepted.map(a=>`<span class="tag" style="background:var(--b2);color:var(--c2);border:1px solid rgba(46,204,113,0.3)"><b>${esc(a.ticker)}</b> &mdash; ${esc(a.name)} <small style="opacity:0.85">[${esc(a.source||'IDX')}]</small></span>`).join('')}
+      </div>
+    </div>`;
+  }
+  const skippedList = res.skipped || res.rejected || [];
+  if(skippedList.length){
+    html+=`<div style="margin-top:10px">
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
+        <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c0)"></span>
+        <b style="font-size:12px;color:var(--c0)">Dilewati / Skipped Otomatis (${skippedList.length} Emiten Sektor Keuangan IDX-IC):</b>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        ${skippedList.map(r=>`
+          <div style="font-size:11.5px;padding:8px 10px;background:var(--b0);border-radius:6px;border:1px solid rgba(255,107,107,0.25);line-height:1.4">
+            <div style="display:flex;justify-content:space-between;margin-bottom:2px;gap:8px;flex-wrap:wrap">
+              <b style="color:var(--c0)">${esc(r.ticker)} (${esc(r.name)})</b>
+              <span class="tag" style="font-size:10px;background:rgba(255,107,107,0.15);color:var(--c0);border:1px solid rgba(255,107,107,0.3)">IDX-IC Sektor Keuangan (IDXFINANCE)</span>
+            </div>
+            <div style="color:var(--ink2);margin-top:2px">${esc(r.reason)}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>`;
+  }
+  if(res.failed && res.failed.length){
+    html+=`<div style="margin-top:10px">
+      <b style="font-size:12px;color:var(--c0)">Gagal Ekstraksi (${res.failed.length}):</b>
+      <div style="font-size:11.5px;color:var(--mute);margin-top:4px">${res.failed.map(f=>`${esc(f.ticker)}: ${esc(f.reason)}`).join('<br>')}</div>
+    </div>`;
+  }
+  fb.style.display = html ? 'block' : 'none';
+  fb.innerHTML = html;
+}
+
+const _btnOpenScraper = $('#btn-open-scraper');
+if(_btnOpenScraper) _btnOpenScraper.onclick = () => {
+  renderUniverseChips();
+  $('#scraper-dlg').showModal();
+  setTimeout(() => $('#custom-tickers-input')?.focus(), 60);
+};
+const _scraperClose = $('#scraper-dlg-close');
+if(_scraperClose) _scraperClose.onclick = () => $('#scraper-dlg').close();
+const _scraperDlg = $('#scraper-dlg');
+if(_scraperDlg) _scraperDlg.onclick = e => { if(e.target === _scraperDlg) _scraperDlg.close(); };
+
+let _activeScrapePoll = null;
+
+// Live Playwright Scraper with Real-time Progress Polling
 const _btnScrape=$('#btn-scrape-custom'); if(_btnScrape) _btnScrape.onclick=async()=>{
   const q=$('#custom-tickers-input').value.trim();
-  if(!q){alert('Please enter at least one IDX ticker (e.g. BUMI, ELTY, TRUE)');return}
-  
-  const st=$('#scrape-status'), fb=$('#scrape-feedback');
-  st.textContent='Scraping and analyzing tickers...';
-  fb.style.display='block';
-  fb.innerHTML='<span style="font-size:12px;color:var(--mute)">Connecting to IDX database and evaluating sector constraints...</span>';
-  
+  if(!q){alert('Masukkan minimal 1 ticker IDX (contoh: AMMN, BREN, BUMI)');return}
+
+  const startYear = parseInt($('#scrape-start-year')?.value || '2020', 10);
+  const endYear = parseInt($('#scrape-end-year')?.value || '2024', 10);
+  const usePlaywright = $('#scrape-use-playwright')?.checked ?? true;
+  const allowFallback = $('#scrape-allow-fallback')?.checked ?? true;
+
+  const progWrap = $('#scrape-progress-wrap');
+  const progBar = $('#scrape-progress-bar');
+  const pctEl = $('#scrape-pct');
+  const logBox = $('#scrape-log-box');
+  const st = $('#scrape-status');
+  const fb = $('#scrape-feedback');
+
+  if(_activeScrapePoll) { clearInterval(_activeScrapePoll); _activeScrapePoll = null; }
+  _btnScrape.disabled = true;
+  _btnScrape.textContent = 'Scraping...';
+  progWrap.style.display = 'block';
+  progBar.style.width = '5%';
+  pctEl.textContent = '5%';
+  st.textContent = usePlaywright ? 'Meluncurkan Playwright browser ke IDX.co.id...' : 'Memproses ticker...';
+  logBox.textContent = '';
+  fb.style.display = 'none';
+
   try{
-    const res=await fetchJ('/api/data/scrape',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({query:q})
+    const initRes = await fetchJ('/api/data/scrape/live', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        query: q,
+        start_year: startYear,
+        end_year: endYear,
+        use_playwright: usePlaywright,
+        allow_fallback: allowFallback,
+        headless: true
+      })
     });
-    
-    st.textContent=res.message||'Scrape selesai';
-    
-    let html='';
-    if(res.accepted&&res.accepted.length){
-      html+=`<div style="margin-bottom:10px">
-        <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
-          <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--success)"></span>
-          <b style="font-size:12px;color:var(--success)">Berhasil Di-scrape & Ditambahkan (${res.accepted.length} Emiten Non-Finansial):</b>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          ${res.accepted.map(a=>`<span class="tag" style="background:var(--b2);color:var(--success);border:1px solid rgba(46,204,113,0.3)"><b>${esc(a.ticker)}</b> &mdash; ${esc(a.name)} <small style="opacity:0.8">(${esc(a.sector)})</small></span>`).join('')}
-        </div>
-      </div>`;
+
+    const jobId = initRes.job_id;
+    const updateProgressUI = (jobState) => {
+      const pct = Math.max(5, Math.min(100, jobState.progress_pct || 0));
+      progBar.style.width = pct + '%';
+      pctEl.textContent = pct + '%';
+      st.textContent = jobState.current_ticker
+        ? `Scraping ${jobState.current_ticker} (${startYear}–${endYear})...`
+        : (jobState.message || 'Selesai');
+      if(jobState.logs && jobState.logs.length){
+        logBox.textContent = jobState.logs.join('\n');
+        logBox.scrollTop = logBox.scrollHeight;
+      }
+    };
+
+    updateProgressUI(initRes);
+
+    if(initRes.status === 'completed'){
+      renderScrapeFeedback(initRes);
+      _btnScrape.disabled = false;
+      _btnScrape.textContent = 'Run Live Scraper';
+      await reloadDataset();
+      return;
     }
-    
-    const skippedList = res.skipped || res.rejected || [];
-    if(skippedList.length){
-      html+=`<div style="margin-top:10px">
-        <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
-          <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--danger)"></span>
-          <b style="font-size:12px;color:var(--danger)">Dilewati / Skipped Otomatis (${skippedList.length} Emiten Sektor Keuangan IDX-IC):</b>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:6px">
-          ${skippedList.map(r=>`
-            <div style="font-size:11.5px;padding:8px 10px;background:var(--b0);border-radius:6px;border:1px solid rgba(255,107,107,0.25);line-height:1.4">
-              <div style="display:flex;justify-content:space-between;margin-bottom:2px">
-                <b style="color:var(--danger)">${esc(r.ticker)} (${esc(r.name)})</b>
-                <span class="tag" style="font-size:10px;background:rgba(255,107,107,0.15);color:var(--danger);border:1px solid rgba(255,107,107,0.3)">IDX-IC Sektor Keuangan (IDXFINANCE)</span>
-              </div>
-              <div style="color:var(--ink2);margin-top:2px">${esc(r.reason)}</div>
-            </div>
-          `).join('')}
-        </div>
-      </div>`;
-    }
-    
-    fb.innerHTML=html;
-    await reloadDataset();
+
+    _activeScrapePoll = setInterval(async () => {
+      try{
+        const jobState = await fetchJ('/api/data/scrape/status/' + encodeURIComponent(jobId));
+        updateProgressUI(jobState);
+        if(jobState.status === 'completed' || jobState.status === 'failed'){
+          clearInterval(_activeScrapePoll);
+          _activeScrapePoll = null;
+          _btnScrape.disabled = false;
+          _btnScrape.textContent = 'Run Live Scraper';
+          renderScrapeFeedback(jobState);
+          await reloadDataset();
+        }
+      }catch(pollErr){
+        clearInterval(_activeScrapePoll);
+        _activeScrapePoll = null;
+        _btnScrape.disabled = false;
+        _btnScrape.textContent = 'Run Live Scraper';
+        st.textContent = 'Polling error: ' + pollErr.message;
+      }
+    }, 800);
   }catch(err){
-    st.textContent='Failed: '+err.message;
-    fb.innerHTML=`<span style="color:var(--danger);font-size:12px">Error: ${esc(err.message)}</span>`;
+    _btnScrape.disabled = false;
+    _btnScrape.textContent = 'Run Live Scraper';
+    st.textContent = 'Failed: ' + err.message;
+    fb.style.display = 'block';
+    fb.innerHTML = `<span style="color:var(--c0);font-size:12px">Error: ${esc(err.message)}</span>`;
   }
 };
 
-// Reset Universe back to default 100
+// Reset Universe back to baseline 100
 const _btnReset=$('#btn-reset-universe'); if(_btnReset) _btnReset.onclick=async()=>{
-  if(!confirm('Reset stock universe back to default 100 non-financial companies?')) return;
-  const st=$('#scrape-status'), fb=$('#scrape-feedback');
-  st.textContent='Resetting universe...';
+  if(!confirm('Reset stock universe back to the baseline 100 non-financial companies?')) return;
+  const st=$('#scrape-status'), fb=$('#scrape-feedback'), progWrap=$('#scrape-progress-wrap');
+  if(progWrap) progWrap.style.display='none';
+  if(st) st.textContent='Resetting universe...';
   try{
     const res=await fetchJ('/api/data/reset-universe',{method:'POST'});
-    st.textContent=res.message;
-    fb.style.display='none';
-    $('#custom-tickers-input').value='';
+    if($('#scrape-status-idle')) $('#scrape-status-idle').textContent=res.message;
+    if(fb) fb.style.display='none';
+    if($('#custom-tickers-input')) $('#custom-tickers-input').value='';
     await reloadDataset();
   }catch(err){
-    st.textContent='Reset failed: '+err.message;
+    if($('#scrape-status-idle')) $('#scrape-status-idle').textContent='Reset failed: '+err.message;
   }
 };
 
@@ -1243,14 +1429,15 @@ async function reloadDataset(){
     rows.forEach(r=>r.v=r.v.map(x=>x*100));
   }
   S=rows;
-  
-  const uBadge=$('#universe-badge');
-  if(uBadge) uBadge.textContent=`${S.length} Companies`;
-  const mainH1=$('header h1');
-  if(mainH1) mainH1.textContent=`${S.length} listed companies, grouped by behavior and ranked by trade-off.`;
-
+  syncUniverseLabels();
   renderUniverseChips();
   await loadClusters(currentK);
+  try{
+    ev=await fetchJ('/api/mining/elbow');
+  }catch(e){
+    try{ ev=await fetchJ('/api/mining/evaluation'); }catch(e2){}
+  }
+  diag();
   recalc();
 }
 
@@ -1263,7 +1450,7 @@ const _btnUpload=$('#btn-upload'); if(_btnUpload) _btnUpload.onclick=async()=>{
   try{
     const res=await fetchJ('/api/data/upload',{method:'POST',body:formData});
     st.textContent='Upload processed: '+(res.message||'Success');
-    setTimeout(()=>location.reload(), 1500);
+    await reloadDataset();
   }catch(err){
     st.textContent='Upload failed: '+err.message;
   }
@@ -1275,11 +1462,13 @@ document.addEventListener('keydown',e=>{
   const typing=e.target.matches('input')||e.target.matches('select');
   if(e.key==='Escape'){
     if($('#dlg').open) $('#dlg').close();
+    if($('#scraper-dlg')?.open) $('#scraper-dlg').close();
     if(typing) e.target.blur();
     return;
   }
   if(typing) return;
   if(e.key==='/'||e.key==='s'){e.preventDefault();$('#q').focus()}
+  else if(e.key==='u'){e.preventDefault();$('#btn-open-scraper')?.click();}
   else if('1234'.includes(e.key)&&e.key) tab(+e.key-1);
   else if(e.key==='m') audit();
   else if(e.key==='d') {
@@ -1326,10 +1515,7 @@ document.addEventListener('keydown',e=>{
     
     S=rows;
 
-    const uBadge=$('#universe-badge');
-    if(uBadge) uBadge.textContent=`${S.length} Companies`;
-    const mainH1=$('header h1');
-    if(mainH1) mainH1.textContent=`${S.length} listed companies, grouped by behavior and ranked by trade-off.`;
+    syncUniverseLabels();
     renderUniverseChips();
 
     // Load Clusters and PCA

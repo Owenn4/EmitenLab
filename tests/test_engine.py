@@ -209,5 +209,59 @@ class TestEmitenLabSuite(unittest.TestCase):
             self.assertIn("recommendation", stock)
 
 
+    def test_live_scrape_endpoints_and_yoy_aggregation(self):
+        import time
+        from fastapi.testclient import TestClient
+        from backend.api.routes import app
+        from backend.data.live_scraper import compute_yoy_from_series
+
+        # 1. Verify YoY aggregator on extracted IDX statement rows
+        series = [
+            {"ticker": "AMMN", "company": "PT Amman Mineral Internasional Tbk", "data_year": 2022, "revenue": 1000.0, "net_income": 200.0, "total_assets": 5000.0, "total_equity": 2500.0, "unit": "USD"},
+            {"ticker": "AMMN", "company": "PT Amman Mineral Internasional Tbk", "data_year": 2023, "revenue": 1200.0, "net_income": 260.0, "total_assets": 5500.0, "total_equity": 2800.0, "unit": "USD"},
+        ]
+        yoy = compute_yoy_from_series("AMMN", series, sector_hint="Basic Materials")
+        self.assertIsNotNone(yoy)
+        self.assertEqual(yoy["ticker"], "AMMN")
+        self.assertAlmostEqual(yoy["rev_growth"], 20.0, places=2)
+        self.assertAlmostEqual(yoy["net_growth"], 30.0, places=2)
+
+        client = TestClient(app)
+
+        # 2. Start live scrape job (quick fallback mode so test is deterministic & offline-safe)
+        res_start = client.post("/api/data/scrape/live", json={
+            "query": "AMMN, BBCA",
+            "start_year": 2020,
+            "end_year": 2024,
+            "use_playwright": False,
+            "allow_fallback": True
+        })
+        self.assertEqual(res_start.status_code, 200)
+        start_json = res_start.json()
+        job_id = start_json["job_id"]
+        self.assertIn("AMMN", start_json["accepted_tickers"])
+        self.assertEqual([r["ticker"] for r in start_json["rejected"]], ["BBCA"])
+
+        # 3. Poll status until completed
+        status_json = None
+        for _ in range(20):
+            res_st = client.get(f"/api/data/scrape/status/{job_id}")
+            self.assertEqual(res_st.status_code, 200)
+            status_json = res_st.json()
+            if status_json["status"] == "completed":
+                break
+            time.sleep(0.05)
+
+        self.assertIsNotNone(status_json)
+        self.assertEqual(status_json["status"], "completed")
+        self.assertEqual(status_json["progress_pct"], 100)
+        self.assertGreaterEqual(status_json["universe_count"], 101)
+
+        # 4. Reset back to baseline 100
+        res_reset = client.post("/api/data/reset-universe")
+        self.assertEqual(res_reset.status_code, 200)
+        self.assertEqual(client.get("/api/stocks").json()["count"], 100)
+
+
 if __name__ == "__main__":
     unittest.main()

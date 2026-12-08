@@ -324,10 +324,9 @@ async def create_page(browser: Browser, headless: bool) -> tuple[BrowserContext,
         timezone_id="Asia/Jakarta",
     )
     page = await context.new_page()
-
-    # The official page is used to establish a normal browser session/challenge.
     await page.goto(IDX_PAGE_URL, wait_until="domcontentloaded", timeout=90000)
     await page.wait_for_timeout(1500 if not headless else 500)
+
     return context, page
 
 

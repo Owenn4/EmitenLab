@@ -7,6 +7,7 @@ and TOPSIS ranking with customizable criteria weights.
 import os
 import shutil
 import zipfile
+import asyncio
 import logging
 from typing import List, Dict, Optional, Any
 from fastapi import FastAPI, HTTPException, Query, UploadFile, File, BackgroundTasks
@@ -18,6 +19,7 @@ from backend.data.ingestion import fetch_live_stock_data, DEFAULT_TICKERS, SECTO
 from backend.data.idx_scraper import scrape_stock_financial_statements, DEFAULT_30_NON_FINANCIAL_STOCKS
 from backend.data.idx_parser import parse_uploaded_reports_directory, get_30_non_financial_data, get_raw_financial_records
 from backend.data.sector_validator import parse_input_ticker_list, evaluate_ticker_eligibility
+from backend.data.live_scraper import SCRAPE_JOBS, create_scrape_job, run_live_scrape_job
 from backend.mining.clustering import run_kmeans_clustering, compute_elbow_and_silhouette
 from backend.spk.topsis import run_topsis, DEFAULT_CRITERIA
 
@@ -42,6 +44,15 @@ class ScrapeRequest(BaseModel):
     tickers: Optional[List[str]] = Field(default=None, description="List of IDX tickers to scrape")
     start_year: int = Field(default=2020, ge=2015, le=2025)
     end_year: int = Field(default=2024, ge=2015, le=2025)
+
+class LiveScrapeRequest(BaseModel):
+    query: Optional[str] = Field(default=None, description="Comma or space-separated ticker query, e.g. 'AMMN, BREN, BBCA'")
+    tickers: Optional[List[str]] = Field(default=None, description="List of IDX tickers to scrape via Playwright")
+    start_year: int = Field(default=2020, ge=2015, le=2026)
+    end_year: int = Field(default=2025, ge=2015, le=2026)
+    use_playwright: bool = Field(default=True, description="Whether to run real Playwright IDX.co.id scraper")
+    allow_fallback: bool = Field(default=True, description="Fallback to statistical/catalog profile if IDX has no .xlsx")
+    headless: bool = Field(default=True, description="Run Playwright browser headlessly")
 
 class DeleteStockRequest(BaseModel):
     ticker: str = Field(..., description="IDX Ticker symbol to remove, e.g. 'BUMI'")
@@ -146,6 +157,82 @@ async def trigger_idx_scrape(req: ScrapeRequest):
     except Exception as e:
         logger.exception("Failed to scrape IDX data")
         raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/data/scrape/live")
+async def trigger_live_playwright_scrape(req: LiveScrapeRequest):
+    """
+    Starts a non-blocking live Playwright + Excel extraction scraping job for requested IDX tickers.
+    Rejects financial-sector tickers immediately and streams progress via /api/data/scrape/status/{job_id}.
+    """
+    try:
+        raw_list: List[str] = []
+        if req.query:
+            raw_list.extend(parse_input_ticker_list(req.query))
+        if req.tickers:
+            raw_list.extend([t.strip().upper() for t in req.tickers if t and t.strip()])
+
+        if not raw_list:
+            raise HTTPException(status_code=400, detail="Please enter at least one valid IDX ticker (e.g. AMMN, BREN).")
+
+        start_y = min(req.start_year, req.end_year)
+        end_y = max(req.start_year, req.end_year)
+
+        job = create_scrape_job(
+            raw_tickers=raw_list,
+            start_year=start_y,
+            end_year=end_y,
+            use_playwright=req.use_playwright,
+            allow_fallback=req.allow_fallback,
+        )
+
+        if job["accepted_tickers"]:
+            asyncio.create_task(run_live_scrape_job(job["job_id"], headless=req.headless))
+        else:
+            job["universe_count"] = len(fetch_live_stock_data())
+
+        return {
+            "status": job["status"],
+            "job_id": job["job_id"],
+            "requested_count": job["requested_count"],
+            "accepted_tickers": job["accepted_tickers"],
+            "rejected": job["rejected"],
+            "skipped": job["skipped"],
+            "universe_count": job["universe_count"],
+            "message": job["message"],
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception("Failed to start live Playwright scrape")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/data/scrape/status/{job_id}")
+async def get_live_scrape_status(job_id: str):
+    """
+    Returns real-time status, progress percentage, log lines, and extracted stock results
+    for a live Playwright scraping job.
+    """
+    job = SCRAPE_JOBS.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail=f"Scrape job '{job_id}' not found.")
+
+    return {
+        "job_id": job["job_id"],
+        "status": job["status"],
+        "progress_pct": job["progress_pct"],
+        "current_ticker": job["current_ticker"],
+        "requested_count": job["requested_count"],
+        "accepted_tickers": job["accepted_tickers"],
+        "accepted": job["accepted"],
+        "rejected": job["rejected"],
+        "skipped": job["skipped"],
+        "failed": job["failed"],
+        "logs": job["logs"],
+        "universe_count": job["universe_count"],
+        "message": job["message"],
+        "created_at": job["created_at"],
+        "finished_at": job["finished_at"],
+    }
 
 @app.delete("/api/stocks/{ticker}")
 async def delete_stock_by_path(ticker: str):

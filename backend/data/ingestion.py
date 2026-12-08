@@ -272,6 +272,42 @@ def add_stocks_to_universe(new_records: List[Dict[str, Any]]) -> List[Dict[str, 
 
     return current_universe
 
+def upsert_stocks_to_universe(new_records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """
+    Updates existing stock records in-place or appends new non-financial stocks
+    to the active universe, persisting to ACTIVE_UNIVERSE_FILE.
+    """
+    current_universe = get_active_universe()
+    index_by_ticker = {r["ticker"].upper(): idx for idx, r in enumerate(current_universe)}
+
+    changed = False
+    for rec in new_records:
+        t = rec["ticker"].upper()
+        rec_copy = dict(rec)
+        rec_copy["ticker"] = t
+        if "company" in rec_copy and "name" not in rec_copy:
+            rec_copy["name"] = rec_copy["company"]
+        elif "name" in rec_copy and "company" not in rec_copy:
+            rec_copy["company"] = rec_copy["name"]
+
+        if rec_copy.get("sector"):
+            SECTOR_MAP[t] = rec_copy["sector"]
+
+        if t in index_by_ticker:
+            current_universe[index_by_ticker[t]] = rec_copy
+        else:
+            index_by_ticker[t] = len(current_universe)
+            current_universe.append(rec_copy)
+        changed = True
+
+    if changed:
+        os.makedirs(os.path.dirname(os.path.abspath(ACTIVE_UNIVERSE_FILE)), exist_ok=True)
+        with open(ACTIVE_UNIVERSE_FILE, "w", encoding="utf-8") as f:
+            json.dump(current_universe, f, indent=2)
+        logger.info(f"Upserted {len(new_records)} stocks into universe. Total count: {len(current_universe)}")
+
+    return current_universe
+
 def remove_stock_from_universe(ticker: str) -> List[Dict[str, Any]]:
     """
     Removes a specific stock ticker from the active universe.
@@ -316,4 +352,9 @@ def fetch_live_stock_data(tickers: Optional[List[str]] = None) -> pd.DataFrame:
     if tickers:
         clean_tickers = [t.replace(".JK", "").upper() for t in tickers]
         df = df[df["ticker"].str.upper().isin(clean_tickers)]
+    
+    # Clean for JSON safety (handle NaN/Inf in numeric columns)
+    numeric_cols = df.select_dtypes(include=[np.number]).columns
+    df[numeric_cols] = df[numeric_cols].replace([np.inf, -np.inf], np.nan).fillna(0.0)
+    
     return df

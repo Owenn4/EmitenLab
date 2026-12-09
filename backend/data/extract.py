@@ -167,8 +167,16 @@ def extract_report_file(filepath: Path) -> tuple[dict[str, str], dict[str, dict[
     wb = openpyxl.load_workbook(filepath, read_only=True, data_only=True)
     meta = get_metadata(wb, fallback_ticker=filepath.parent.name)
 
-    # Identifikasi sheet Neraca / Balance Sheet (1210000 umum, 3210000 infrastruktur/jasa)
-    bs_candidates = ["1210000", "3210000"]
+    # Identifikasi sheet Neraca / Balance Sheet across all IDX XBRL sector prefixes
+    # (1=Umum, 2=Properti, 3=Infrastruktur, 4=Keuangan, 5=Sekuritas, 6=Pembiayaan, 7/8=Lainnya)
+    bs_candidates = [
+        "1210000", "2210000", "3210000", "4210000",
+        "5210000", "6210000", "7210000", "8210000",
+    ]
+    for sname in wb.sheetnames:
+        if re.fullmatch(r"\d2[12]0000", sname) and sname not in bs_candidates:
+            bs_candidates.append(sname)
+
     bs_rows = []
     for cand in bs_candidates:
         if cand in wb.sheetnames:
@@ -176,11 +184,29 @@ def extract_report_file(filepath: Path) -> tuple[dict[str, str], dict[str, dict[
             if any(isinstance(c, (int, float)) and c != 0 for r in rows for c in r):
                 bs_rows = rows
                 break
+    if not bs_rows:
+        for sname in wb.sheetnames:
+            if sname.isdigit():
+                rows = list(wb[sname].iter_rows(values_only=True))
+                head_text = " ".join(normalize(c) for r in rows[:5] for c in r if isinstance(c, str))
+                if "statement of financial position" in head_text or "laporan posisi keuangan" in head_text:
+                    if any(isinstance(c, (int, float)) and c != 0 for r in rows for c in r):
+                        bs_rows = rows
+                        break
     if not bs_rows and bs_candidates[0] in wb.sheetnames:
         bs_rows = list(wb[bs_candidates[0]].iter_rows(values_only=True))
 
-    # Identifikasi sheet Laba Rugi / Income Statement (1321000 by function, 1311000 by nature, 3312000 jasa)
-    pl_candidates = ["1321000", "1311000", "3312000", "3311000"]
+    # Identifikasi sheet Laba Rugi / Income Statement across all IDX XBRL sector prefixes
+    pl_candidates = [
+        "1321000", "1311000",
+        "2311000", "2321000",
+        "3312000", "3311000",
+        "4311000", "5311000", "6311000", "7311000", "8311000",
+    ]
+    for sname in wb.sheetnames:
+        if re.fullmatch(r"\d3[12][12]000", sname) and sname not in pl_candidates:
+            pl_candidates.append(sname)
+
     pl_rows = []
     for cand in pl_candidates:
         if cand in wb.sheetnames:
@@ -188,6 +214,15 @@ def extract_report_file(filepath: Path) -> tuple[dict[str, str], dict[str, dict[
             if any(isinstance(c, (int, float)) and c != 0 for r in rows for c in r):
                 pl_rows = rows
                 break
+    if not pl_rows:
+        for sname in wb.sheetnames:
+            if sname.isdigit():
+                rows = list(wb[sname].iter_rows(values_only=True))
+                head_text = " ".join(normalize(c) for r in rows[:5] for c in r if isinstance(c, str))
+                if "statement of profit or loss" in head_text or "laporan laba rugi" in head_text:
+                    if any(isinstance(c, (int, float)) and c != 0 for r in rows for c in r):
+                        pl_rows = rows
+                        break
     if not pl_rows and pl_candidates[0] in wb.sheetnames:
         pl_rows = list(wb[pl_candidates[0]].iter_rows(values_only=True))
 

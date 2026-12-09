@@ -35,6 +35,19 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"
 TEMP_DIR = DATA_DIR / "temp_downloads"
+RAW_CSV_PATH = DATA_DIR / "financial_raw.csv"
+RAW_CSV_COLUMNS = [
+    "ticker",
+    "company",
+    "data_year",
+    "report_year",
+    "revenue",
+    "net_income",
+    "total_assets",
+    "total_equity",
+    "unit",
+    "source_file",
+]
 
 # In-memory job tracker for live Web UI polling
 SCRAPE_JOBS: Dict[str, Dict[str, Any]] = {}
@@ -159,6 +172,52 @@ def compute_yoy_from_series(
         "avg_assets_b": avg_assets_b,
         "avg_equity_b": avg_equity_b,
     }
+
+
+def upsert_raw_financial_rows(
+    series_rows: List[Dict[str, Any]],
+    raw_csv_path: Path = RAW_CSV_PATH,
+) -> int:
+    """
+    Upserts extracted multi-year financial statement rows into data/financial_raw.csv
+    keyed by (ticker, data_year) so Audited Annual History and raw parsers immediately
+    reflect newly scraped issuers without duplicate rows.
+    """
+    if not series_rows:
+        return 0
+
+    incoming_df = pd.DataFrame(series_rows)
+    for col in RAW_CSV_COLUMNS:
+        if col not in incoming_df.columns:
+            incoming_df[col] = None
+    incoming_df = incoming_df[RAW_CSV_COLUMNS].copy()
+    incoming_df["ticker"] = incoming_df["ticker"].astype(str).str.strip().str.upper()
+    incoming_df["data_year"] = pd.to_numeric(incoming_df["data_year"], errors="coerce")
+    incoming_df = incoming_df.dropna(subset=["ticker", "data_year"]).copy()
+    incoming_df["data_year"] = incoming_df["data_year"].astype(int)
+
+    if raw_csv_path.exists():
+        existing_df = pd.read_csv(raw_csv_path)
+        for col in RAW_CSV_COLUMNS:
+            if col not in existing_df.columns:
+                existing_df[col] = None
+        existing_df = existing_df[RAW_CSV_COLUMNS].copy()
+        existing_df["ticker"] = existing_df["ticker"].astype(str).str.strip().str.upper()
+        existing_df["data_year"] = pd.to_numeric(existing_df["data_year"], errors="coerce").astype("Int64")
+
+        incoming_keys = set(zip(incoming_df["ticker"], incoming_df["data_year"]))
+        keep_mask = [
+            (t, int(y)) not in incoming_keys if pd.notnull(y) else True
+            for t, y in zip(existing_df["ticker"], existing_df["data_year"])
+        ]
+        combined_df = pd.concat([existing_df.loc[keep_mask], incoming_df], ignore_index=True)
+    else:
+        raw_csv_path.parent.mkdir(parents=True, exist_ok=True)
+        combined_df = incoming_df
+
+    combined_df = combined_df.sort_values(["ticker", "data_year"]).reset_index(drop=True)
+    combined_df.to_csv(raw_csv_path, index=False)
+    return len(incoming_df)
 
 
 def create_scrape_job(
@@ -321,6 +380,7 @@ async def _execute_live_scrape_job(job_id: str, headless: bool = True) -> None:
     ensure_dir(TEMP_DIR)
 
     new_records: List[Dict[str, Any]] = []
+    all_extracted_rows: List[Dict[str, Any]] = []
     browser: Optional[Browser] = None
     playwright_ctx = None
 
@@ -375,6 +435,7 @@ async def _execute_live_scrape_job(job_id: str, headless: bool = True) -> None:
                 try:
                     extracted_rows = extract_stock_series(ticker_raw_dir, years)
                     if extracted_rows:
+                        all_extracted_rows.extend(extracted_rows)
                         info_hint = accepted_info.get(ticker, {})
                         record = compute_yoy_from_series(
                             ticker=ticker,
@@ -440,6 +501,11 @@ async def _execute_live_scrape_job(job_id: str, headless: bool = True) -> None:
                     }
                 )
                 _append_log(job, f"[{ticker}] GAGAL — {fail_msg}")
+
+        # Persist raw extracted multi-year records to data/financial_raw.csv
+        if all_extracted_rows:
+            saved_raw_count = upsert_raw_financial_rows(all_extracted_rows)
+            _append_log(job, f"Data mentah tahunan ({saved_raw_count} baris baru) disimpan ke financial_raw.csv.")
 
         # Persist to active universe JSON
         if new_records:

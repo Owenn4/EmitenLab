@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import shutil
 import sys
 import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -234,28 +235,71 @@ def create_scrape_job(
     return job
 
 
-async def _launch_playwright_browser(playwright_instance: Any, headless: bool = True) -> Browser:
-    use_msedge = sys.platform == "win32" or shutil.which("microsoft-edge") is not None
+def _has_msedge_installed() -> bool:
+    if sys.platform == "win32":
+        return True
+    if shutil.which("microsoft-edge") or shutil.which("microsoft-edge-stable"):
+        return True
+    return Path("/opt/microsoft/msedge/msedge").exists()
+
+
+async def _launch_playwright_browser(
+    playwright_instance: Any,
+    headless: bool = True,
+) -> Tuple[Browser, str]:
+    """
+    Launches Playwright using Microsoft Edge (msedge) or Chromium with robust
+    cross-platform fallbacks (Windows / Linux / macOS).
+    """
     launch_kwargs: Dict[str, Any] = {
         "headless": headless,
         "ignore_default_args": ["--enable-automation"],
         "args": ["--disable-blink-features=AutomationControlled"],
     }
-    browser: Optional[Browser] = None
-    if use_msedge:
+    if sys.platform.startswith("linux") and hasattr(os, "geteuid") and os.geteuid() == 0:
+        launch_kwargs["args"].append("--no-sandbox")
+
+    attempts: List[Tuple[str, Dict[str, Any]]] = []
+    if _has_msedge_installed():
+        attempts.append(("Microsoft Edge (msedge)", {"channel": "msedge", **launch_kwargs}))
+
+    # Prefer full Chromium (channel="chromium", new headless mode) over legacy headless_shell
+    # so Cloudflare on IDX.co.id does not flag HeadlessChrome with HTTP 403.
+    attempts.append(("Playwright Chromium (full)", {"channel": "chromium", **launch_kwargs}))
+    attempts.append(("Playwright Chromium (shell)", dict(launch_kwargs)))
+
+    # Secondary fallback: system Chrome / Chromium / Edge binaries if bundled Chromium isn't installed
+    if not _has_msedge_installed():
+        attempts.append(("Microsoft Edge (msedge)", {"channel": "msedge", **launch_kwargs}))
+    attempts.append(("Google Chrome (chrome)", {"channel": "chrome", **launch_kwargs}))
+
+    for exe_name, label in (
+        ("microsoft-edge-stable", "System Microsoft Edge"),
+        ("microsoft-edge", "System Microsoft Edge"),
+        ("chromium", "System Chromium"),
+        ("chromium-browser", "System Chromium"),
+        ("google-chrome-stable", "System Google Chrome"),
+        ("google-chrome", "System Google Chrome"),
+    ):
+        exe_path = shutil.which(exe_name)
+        if exe_path:
+            attempts.append((label, {"executable_path": exe_path, **launch_kwargs}))
+
+    errors: List[str] = []
+    for label, kwargs in attempts:
         try:
-            browser = await playwright_instance.chromium.launch(channel="msedge", **launch_kwargs)
-        except Exception:
-            browser = None
+            browser = await playwright_instance.chromium.launch(**kwargs)
+            return browser, label
+        except Exception as exc:
+            err_detail = str(exc).strip().splitlines()[0] if str(exc).strip() else type(exc).__name__
+            errors.append(f"{label}: {err_detail}")
 
-    if browser is None:
-        browser = await playwright_instance.chromium.launch(**launch_kwargs)
-    return browser
+    raise RuntimeError(" | ".join(errors) or "No Chromium/Edge browser could be launched.")
 
 
-async def run_live_scrape_job(job_id: str, headless: bool = True) -> None:
+async def _execute_live_scrape_job(job_id: str, headless: bool = True) -> None:
     """
-    Background async task: runs Playwright IDX download + Excel extraction + YoY calculation
+    Core async implementation: runs Playwright IDX download + Excel extraction + YoY calculation
     for all accepted tickers in the registered job.
     """
     job = SCRAPE_JOBS.get(job_id)
@@ -285,10 +329,12 @@ async def run_live_scrape_job(job_id: str, headless: bool = True) -> None:
             _append_log(job, f"Meluncurkan Playwright headless browser untuk {len(accepted_tickers)} emiten ({start_year}-{end_year})...")
             try:
                 playwright_ctx = await async_playwright().start()
-                browser = await _launch_playwright_browser(playwright_ctx, headless=headless)
-                _append_log(job, "Browser Playwright siap. Mengakses endpoint resmi IDX.co.id...")
+                browser, browser_label = await _launch_playwright_browser(playwright_ctx, headless=headless)
+                _append_log(job, f"Browser Playwright siap ({browser_label}). Mengakses endpoint resmi IDX.co.id...")
             except Exception as exc:
-                _append_log(job, f"Peringatan: Playwright browser gagal diluncurkan ({exc}).")
+                err_msg = str(exc).strip() or repr(exc)
+                _append_log(job, f"Peringatan: Playwright browser gagal diluncurkan ({type(exc).__name__}: {err_msg}).")
+                logger.warning("Playwright launch failed for job %s: %r", job_id, exc)
                 browser = None
 
         total = len(accepted_tickers)
@@ -433,3 +479,32 @@ async def run_live_scrape_job(job_id: str, headless: bool = True) -> None:
                 await playwright_ctx.stop()
             except Exception:
                 pass
+
+
+def _run_job_in_isolated_loop(job_id: str, headless: bool) -> None:
+    """
+    Runs the async Playwright scrape job inside its own event loop on a worker thread.
+    On Windows, explicitly uses ProactorEventLoop so Playwright subprocess spawning works
+    even when FastAPI/Uvicorn runs under SelectorEventLoop (e.g. with --reload).
+    """
+    if sys.platform == "win32":
+        loop = asyncio.ProactorEventLoop()
+    else:
+        loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        loop.run_until_complete(_execute_live_scrape_job(job_id, headless=headless))
+    finally:
+        try:
+            loop.close()
+        except Exception:
+            pass
+
+
+async def run_live_scrape_job(job_id: str, headless: bool = True) -> None:
+    """
+    Background async task: dispatches Playwright IDX download + Excel extraction
+    into an isolated worker thread with a subprocess-capable event loop.
+    """
+    await asyncio.to_thread(_run_job_in_isolated_loop, job_id, headless)
+

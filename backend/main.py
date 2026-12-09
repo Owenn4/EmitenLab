@@ -3,11 +3,17 @@ Main Application Entrypoint for EmitenLab Platform.
 Mounts API routes and serves interactive frontend UI.
 """
 
+import asyncio
 import os
+import sys
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from backend.api.routes import app
+
+# Ensure Windows uses ProactorEventLoop so Playwright subprocesses can spawn cleanly
+if sys.platform == "win32":
+    asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
 
 # Mount static web UI assets
 static_dir = os.path.join(os.path.dirname(__file__), "..", "frontend", "static")

@@ -298,15 +298,22 @@ async def fetch_idx_json(page: Page, url: str) -> dict[str, Any]:
     }
     """
 
-    for attempt in range(2):
-        response = await page.evaluate(js, {"url": url})
+    for attempt in range(3):
+        try:
+            response = await page.evaluate(js, {"url": url})
+        except Exception as exc:
+            if attempt < 2 and "execution context was destroyed" in str(exc).lower():
+                await page.wait_for_timeout(1500)
+                continue
+            raise
+
         status = int(response.get("status", 0))
         text = str(response.get("text", ""))
 
         if status == 200:
             return extract_json_payload(text)
 
-        if attempt == 0 and status in {403, 429, 500, 502, 503, 504}:
+        if attempt < 2 and status in {403, 429, 500, 502, 503, 504}:
             await page.wait_for_timeout(2500)
             continue
 
@@ -316,16 +323,37 @@ async def fetch_idx_json(page: Page, url: str) -> dict[str, Any]:
     raise RuntimeError("Gagal mengambil data IDX.")
 
 
+DESKTOP_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0"
+)
+
+
 async def create_page(browser: Browser, headless: bool) -> tuple[BrowserContext, Page]:
-    """Create a browser context and warm up the official IDX page."""
+    """Create a stealth browser context and warm up the official IDX page."""
     context = await browser.new_context(
         accept_downloads=True,
         locale="id-ID",
         timezone_id="Asia/Jakarta",
+        user_agent=DESKTOP_USER_AGENT,
+        viewport={"width": 1366, "height": 768},
+    )
+    await context.add_init_script(
+        "Object.defineProperty(navigator, 'webdriver', {get: () => undefined});"
     )
     page = await context.new_page()
     await page.goto(IDX_PAGE_URL, wait_until="domcontentloaded", timeout=90000)
-    await page.wait_for_timeout(1500 if not headless else 500)
+
+    # Give Cloudflare's JS challenge ("Tunggu sebentar..." / "Just a moment...") time to settle
+    wait_ms = 2500 if headless else 1500
+    await page.wait_for_timeout(wait_ms)
+    try:
+        title = (await page.title()).lower()
+        if "tunggu sebentar" in title or "just a moment" in title or "attention required" in title:
+            await page.wait_for_timeout(2500)
+    except Exception:
+        pass
 
     return context, page
 
@@ -683,7 +711,12 @@ async def async_main(args: argparse.Namespace) -> int:
     ensure_dir(RAW_DIR)
     ensure_dir(TEMP_DIR)
 
-    use_msedge = sys.platform == "win32" or shutil.which("microsoft-edge") is not None
+    use_msedge = (
+        sys.platform == "win32"
+        or shutil.which("microsoft-edge") is not None
+        or shutil.which("microsoft-edge-stable") is not None
+        or Path("/opt/microsoft/msedge/msedge").exists()
+    )
     browser_label = "Microsoft Edge + Playwright" if use_msedge else "Chromium + Playwright"
 
     print("\nKonfigurasi:")
@@ -718,13 +751,18 @@ async def async_main(args: argparse.Namespace) -> int:
                 browser = None
 
         if browser is None:
-            try:
-                browser = await playwright.chromium.launch(**launch_kwargs)
-            except Exception as exc:
-                raise RuntimeError(
-                    "Browser Playwright (Chromium/Edge) tidak bisa dibuka. "
-                    "Pastikan playwright terpasang dan jalankan: playwright install chromium"
-                ) from exc
+            for extra_kwargs in ({"channel": "chromium"}, {}):
+                try:
+                    browser = await playwright.chromium.launch(**extra_kwargs, **launch_kwargs)
+                    break
+                except Exception:
+                    browser = None
+
+        if browser is None:
+            raise RuntimeError(
+                "Browser Playwright (Chromium/Edge) tidak bisa dibuka. "
+                "Pastikan playwright terpasang dan jalankan: playwright install chromium"
+            )
 
         try:
             tasks = [

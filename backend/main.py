@@ -9,7 +9,9 @@ Mounts API routes, serves interactive frontend UI, and supports:
 """
 
 import asyncio
+import base64
 import gc
+import json
 import os
 import socket
 import sys
@@ -97,7 +99,7 @@ def _install_tornado_proxy(backend_port: int = BACKEND_PORT) -> bool:
     """
     try:
         import tornado.httpclient
-        import tornado.simple_httpclient
+        import tornado.httpserver
         import tornado.web
         from tornado.routing import PathMatches, Rule
     except Exception:
@@ -105,9 +107,17 @@ def _install_tornado_proxy(backend_port: int = BACKEND_PORT) -> bool:
 
     tornado_app = None
     for obj in gc.get_objects():
-        if isinstance(obj, tornado.web.Application):
-            tornado_app = obj
-            break
+        try:
+            if isinstance(obj, tornado.web.Application):
+                tornado_app = obj
+                break
+            if isinstance(obj, tornado.httpserver.HTTPServer) and isinstance(
+                getattr(obj, "request_callback", None), tornado.web.Application
+            ):
+                tornado_app = obj.request_callback
+                break
+        except Exception:
+            continue
 
     if tornado_app is None:
         return False
@@ -135,7 +145,7 @@ def _install_tornado_proxy(backend_port: int = BACKEND_PORT) -> bool:
             }
             body = self.request.body if self.request.method in {"POST", "PUT", "PATCH"} else None
 
-            client = tornado.simple_httpclient.SimpleAsyncHTTPClient()
+            client = tornado.httpclient.AsyncHTTPClient()
             req = tornado.httpclient.HTTPRequest(
                 url=target_url,
                 method=self.request.method,
@@ -205,6 +215,100 @@ def is_running_in_streamlit() -> bool:
         return False
 
 
+def _build_embedded_html() -> str:
+    """
+    Build a self-contained HTML version of index.html for Streamlit Cloud when
+    the Tornado reverse proxy is unavailable. Inlines the logo and preloads
+    FastAPI responses in-process via TestClient so no localhost/127.0.0.1
+    browser requests are made.
+    """
+    from fastapi.testclient import TestClient
+
+    index_path = os.path.join(static_dir, "index.html")
+    with open(index_path, "r", encoding="utf-8") as f:
+        html_content = f.read()
+
+    # Inline logo as base64 data URI
+    logo_path = os.path.join(static_dir, "emitenlab-logo.png")
+    if os.path.exists(logo_path):
+        with open(logo_path, "rb") as lf:
+            b64_logo = base64.b64encode(lf.read()).decode("ascii")
+        html_content = html_content.replace(
+            "/static/emitenlab-logo.png",
+            f"data:image/png;base64,{b64_logo}",
+        )
+
+    cache: dict = {}
+    with TestClient(app) as client:
+        for method, path, payload in [
+            ("POST", "/api/spk/topsis", {}),
+            ("GET", "/api/stocks", None),
+            ("GET", "/api/mining/elbow", None),
+            ("GET", "/api/mining/evaluation", None),
+            ("GET", "/api/spk/criteria", None),
+            ("GET", "/api/stocks/raw", None),
+            *((("GET", f"/api/mining/clusters?k={k}", None)) for k in range(2, 7)),
+        ]:
+            try:
+                resp = client.post(path, json=payload) if method == "POST" else client.get(path)
+                if resp.status_code == 200:
+                    cache[f"{method} {path}"] = resp.json()
+            except Exception:
+                pass
+
+    cache_json = json.dumps(cache).replace("</", "<\\/")
+    shim_script = f"""<script>
+(function() {{
+  const __CACHE__ = {cache_json};
+  const __origFetch = window.fetch.bind(window);
+  window.fetch = async function(input, init) {{
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    const method = ((init && init.method) || 'GET').toUpperCase();
+    if (url.startsWith('/api/')) {{
+      const key = method + ' ' + url;
+      if (Object.prototype.hasOwnProperty.call(__CACHE__, key)) {{
+        return new Response(JSON.stringify(__CACHE__[key]), {{
+          status: 200,
+          headers: {{ 'Content-Type': 'application/json' }}
+        }});
+      }}
+      if (method === 'GET' && url.startsWith('/api/stocks/raw?ticker=')) {{
+        const allRaw = __CACHE__['GET /api/stocks/raw'];
+        if (allRaw && Array.isArray(allRaw.data)) {{
+          const t = decodeURIComponent(url.split('ticker=')[1].split('&')[0]).toUpperCase();
+          const filtered = allRaw.data.filter(r => String(r.ticker || '').toUpperCase() === t);
+          return new Response(JSON.stringify({{ count: filtered.length, ticker: t, data: filtered }}), {{
+            status: 200,
+            headers: {{ 'Content-Type': 'application/json' }}
+          }});
+        }}
+      }}
+      if (method === 'POST' && url === '/api/mining/cluster') {{
+        try {{
+          const body = JSON.parse((init && init.body) || '{{}}');
+          const k = body.n_clusters || 3;
+          const cached = __CACHE__['GET /api/mining/clusters?k=' + k];
+          if (cached) {{
+            return new Response(JSON.stringify(cached), {{
+              status: 200,
+              headers: {{ 'Content-Type': 'application/json' }}
+            }});
+          }}
+        }} catch (_) {{}}
+      }}
+      return new Response(JSON.stringify({{ detail: 'Live endpoint unavailable in static Streamlit embed mode.' }}), {{
+        status: 501,
+        headers: {{ 'Content-Type': 'application/json' }}
+      }});
+    }}
+    return __origFetch(input, init);
+  }};
+}})();
+</script>"""
+
+    return html_content.replace("<head>", "<head>\n" + shim_script, 1)
+
+
 def run_streamlit_app() -> None:
     import streamlit as st
     import streamlit.components.v1 as components
@@ -238,15 +342,7 @@ def run_streamlit_app() -> None:
     if proxy_ready:
         components.iframe("/emitenlab", height=960, scrolling=True)
     else:
-        index_path = os.path.join(static_dir, "index.html")
-        with open(index_path, "r", encoding="utf-8") as f:
-            html_content = f.read()
-        html_content = html_content.replace(
-            "<head>",
-            f'<head><base href="http://{BACKEND_HOST}:{BACKEND_PORT}/">',
-            1,
-        )
-        components.html(html_content, height=960, scrolling=True)
+        components.html(_build_embedded_html(), height=960, scrolling=True)
 
 
 def run_standalone_server() -> None:
